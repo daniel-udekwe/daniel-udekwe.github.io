@@ -40,6 +40,27 @@ layout: default
 
     <div class="clearfix">{{ content }}</div>
 
+
+    <!-- News -->
+    {% if page.news and site.announcements.enabled %}
+      <h2>
+        <a href="{{ '/news/' | relative_url }}" style="color: inherit">Recent News</a>
+      </h2>
+      {% include news_home.liquid %}
+    {% endif %}
+
+    <!-- Two-column research list -->
+    {% if page.research_list %}
+      <h2>Recent Research</h2>
+      {% include research_list.liquid publications=page.selected_papers %}
+    {% endif %}
+
+    <!-- Experience -->
+    {% if page.experience and site.data.experience %}
+      <h2>Experience</h2>
+      {% include experience.liquid %}
+    {% endif %}
+
     <!-- Animated project showcase -->
     {% if page.project_showcase %}
       <h2>
@@ -48,13 +69,6 @@ layout: default
       {% include project_showcase.liquid %}
     {% endif %}
 
-    <!-- News -->
-    {% if page.news and site.announcements.enabled %}
-      <h2>
-        <a href="{{ '/news/' | relative_url }}" style="color: inherit">news</a>
-      </h2>
-      {% include news.liquid limit=true %}
-    {% endif %}
 
     <!-- Latest posts -->
     {% if page.latest_posts %}
@@ -65,9 +79,9 @@ layout: default
     {% endif %}
 
     <!-- Selected papers -->
-    {% if page.selected_papers %}
+    {% if page.selected_papers and page.research_list != true %}
       <h2>
-        <a href="{{ '/publications/' | relative_url }}" style="color: inherit">selected publications</a>
+        <a href="{{ '/publications/' | relative_url }}" style="color: inherit">Selected Publications</a>
       </h2>
       {% include selected_papers.liquid %}
     {% endif %}

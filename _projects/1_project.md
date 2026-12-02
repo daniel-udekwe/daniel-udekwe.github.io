@@ -9,6 +9,7 @@ loop: /assets/video/loops/transport.mp4
 loop_poster: /assets/video/loops/transport.jpg
 importance: 2
 showcase_order: 11
+abstract: This project presents a virtual reality platform designed to model, visualize, and analyze intelligent transportation systems within an immersive 3D environment. The simulation incorporates realistic traffic flow, roadway geometry, and vehicle dynamics to support research in driver behavior modeling, human–machine interaction, and transportation system safety.
 ---
 
 ## VR-Based Intelligent Transportation System

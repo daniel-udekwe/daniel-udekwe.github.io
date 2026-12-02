@@ -1,0 +1,16 @@
+<!-- Experience list for the home page. Edit entries in _data/experience.yml -->
+<div class="experience-list">
+  {% for job in site.data.experience %}
+    <div class="experience-row">
+      <a class="experience-logo" href="{{ job.url }}" target="_blank" rel="noopener">
+        <img src="{{ job.logo | prepend: '/assets/img/logos/' | relative_url }}" alt="{{ job.org }} logo" loading="lazy">
+      </a>
+      <div class="experience-text">
+        <a class="experience-org" href="{{ job.url }}" target="_blank" rel="noopener">{{ job.org }}</a>
+        <div>{{ job.dates }}, {{ job.location }}</div>
+        <div>{{ job.role }}</div>
+        {% if job.detail %}<div>{{ job.detail }}</div>{% endif %}
+      </div>
+    </div>
+  {% endfor %}
+</div>

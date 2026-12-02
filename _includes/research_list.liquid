@@ -1,0 +1,87 @@
+<!--
+  Two-column "Recent Research" list for the home page: looping clip on the left,
+  title, authors, venue, links and a one-line summary on the right.
+
+  Every project with a `loop:` (or `loops:`) appears, in order of `showcase_order`.
+  Optional front matter used here:
+    authors:  "Daniel Udekwe, ..."   (your name is bolded automatically)
+    venue:    Under review / journal name
+    selected: true                   (listed first, before the published papers)
+    hide_home: true                  (leave this project out of the home page list)
+    paper:    URL of the paper (adds a "paper" link)
+  Published papers marked selected={true} in _bibliography/papers.bib are listed
+  after the selected projects when the include is called with publications=true.
+    code:     URL of the code (adds a "code" link)
+-->
+{% assign items = site.projects | where_exp: 'p', 'p.showcase_order' | sort: 'showcase_order' %}
+{% assign n_all = 0 %}
+{% assign n_sel = 0 %}
+{% for project in items %}
+  {% if project.loop or project.loops %}
+    {% assign n_all = n_all | plus: 1 %}
+    {% if project.selected %}{% assign n_sel = n_sel | plus: 1 %}{% endif %}
+  {% endif %}
+{% endfor %}
+
+<div class="research-list" id="research-list">
+
+  <!-- 1) selected projects (papers under review) -->
+  {% for project in items %}
+    {% if project.selected and project.hide_home != true %}{% if project.loop or project.loops %}
+      {% include research_row.liquid project=project %}
+    {% endif %}{% endif %}
+  {% endfor %}
+
+  <!-- 2) published papers marked selected={true} in papers.bib -->
+  {% if include.publications %}
+    <div class="publications research-pubs">
+      {% bibliography --group_by none --query @*[selected=true]* %}
+    </div>
+  {% endif %}
+
+  <!-- 3) remaining projects, shown after "show all" -->
+  {% for project in items %}
+    {% unless project.selected or project.hide_home %}{% if project.loop or project.loops %}
+      {% include research_row.liquid project=project %}
+    {% endif %}{% endunless %}
+  {% endfor %}
+</div>
+
+<script>
+  (function () {
+    var list = document.getElementById('research-list');
+    if (!list) return;
+
+    // abstract / key results panels
+    list.querySelectorAll('.research-toggle-btn').forEach(function (btn) {
+      btn.addEventListener('click', function (e) {
+        e.preventDefault();
+        var text = btn.closest('.research-text');
+        var panel = text.querySelector('[data-panel="' + btn.dataset.target + '"]');
+        var open = panel.hidden;
+        text.querySelectorAll('.research-more').forEach(function (p) { p.hidden = true; });
+        text.querySelectorAll('.research-toggle-btn').forEach(function (b) { b.classList.remove('open'); });
+        panel.hidden = !open;
+        btn.classList.toggle('open', open);
+      });
+    });
+
+    // citation counts for published papers (OpenAlex, looked up by DOI)
+    list.querySelectorAll('.research-pubs ol.bibliography > li').forEach(function (li) {
+      var link = li.querySelector('.title a[href*="doi.org/"]');
+      if (!link) return;
+      var doi = link.getAttribute('href').split('doi.org/')[1];
+      fetch('https://api.openalex.org/works/doi:' + doi + '?select=cited_by_count')
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) {
+          if (!d || !d.cited_by_count) return;
+          var span = document.createElement('div');
+          span.className = 'research-cites';
+          span.textContent = 'Cited by ' + d.cited_by_count;
+          var per = li.querySelector('.periodical');
+          if (per) per.insertAdjacentElement('afterend', span);
+        })
+        .catch(function () {});
+    });
+  })();
+</script>

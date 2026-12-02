@@ -9,6 +9,7 @@ loop: /assets/video/loops/surveying.mp4
 loop_poster: /assets/video/loops/surveying.jpg
 importance: 2
 showcase_order: 10
+abstract: This project presents an immersive virtual reality environment developed to enhance surveying education and improve learning outcomes for engineering students. The system simulates real-world surveying tools—such as total stations, leveling instruments, and prism rods—allowing users to practice measurement, alignment, and positioning tasks within a safe, controlled digital environment.
 ---
 
 ## Virtual Reality–Based Engineering Lab for Surveying Education

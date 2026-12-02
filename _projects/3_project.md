@@ -9,6 +9,7 @@ loop: /assets/video/loops/simulator.mp4
 loop_poster: /assets/video/loops/simulator.jpg
 importance: 3
 showcase_order: 12
+abstract: This project features an advanced driving simulation environment designed to support research in driver behavior analysis, roadway safety evaluation, and intelligent transportation systems. The simulator integrates realistic roadway geometry, traffic conditions, and vehicle dynamics to create immersive scenarios that mirror real-world driving environments.
 ---
 
 ## Driving Simulator

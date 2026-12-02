@@ -8,8 +8,16 @@ category: research
 importance: 1
 loop: /assets/video/loops/qaoa-bus.mp4
 loop_poster: /assets/video/loops/qaoa-bus.jpg
+authors: "Daniel Udekwe, Ruimin Ke, Qianwen Guo"
+venue: Under review
+selected: true
 showcase_order: 5
 showcase_size: wide
+abstract: 'Improving public transportation for older adults means balancing shorter walks to the bus against efficient bus operations. This project models that trade-off as a bilevel problem: a planner selects additional bus stops to minimize residents'' perceived walking and in-vehicle time, while the operator chooses the shortest feasible route through them. A budget-preserving Quantum Approximate Optimization Algorithm (QAOA) generates the starting population for a genetic algorithm. Its initial Dicke state and XY mixer only ever sample stop sets that respect the stop budget, so no penalty terms are needed. The framework is benchmarked against classical and reinforcement-learning-based initializers on 226 real bus-segment instances built from GTFS, OpenStreetMap and demographic data in Tallahassee, Florida (23,400 benchmark runs).'
+key_results:
+- Optimized designs increase the share of older adults within 400 m of a bus stop by a median of 3.4 percentage points and cut perceived travel time by 4.8%.
+- Budget-preserving QAOA needs fewer objective evaluations than penalty-based simulated annealing in 81% of matched runs.
+- A classical constraint-preserving sampler does better still, showing the gains come mainly from constraint-preserving sampling. This sets a rigorous classical benchmark for future quantum optimization methods.
 ---
 
 **Daniel Udekwe, Ruimin Ke, Qianwen Guo** · Under review

@@ -1,0 +1,37 @@
+# Experience list on the home page (newest first).
+# logo: put the image in assets/img/logos/ (square PNG/SVG, ~200px works best).
+- org: Florida State University
+  url: https://eng.famu.fsu.edu
+  logo: fsu.png
+  dates: May 2024 – Present
+  location: Tallahassee, FL, USA
+  role: Research Assistant, Civil Engineering Department
+  detail: "Advisor: Dr. Qianwen (Vivian) Guo"
+
+- org: Virginia Tech
+  url: https://www.vt.edu
+  logo: vt.png
+  dates: Aug 2022 – May 2024
+  location: Virginia, USA
+  role: Graduate Research Assistant, Intelligent Automation & Connected Tech. Lab
+
+- org: Inlaks Computers Ltd.
+  url: https://www.inlaks.com
+  logo: inlaks.png
+  dates: 2022
+  location: Lagos, Nigeria
+  role: Technical Officer (Consultant I), Financial Business Unit
+
+- org: Air Force Institute of Technology
+  url: https://afit.edu.ng
+  logo: afit.png
+  dates: Apr 2020 – Aug 2022
+  location: Kaduna, Nigeria
+  role: Graduate Assistant, Aerospace Engineering Department
+
+- org: Ahmadu Bello University
+  url: https://abu.edu.ng
+  logo: abu.png
+  dates: Jul 2016 – Sep 2017
+  location: Kaduna, Nigeria
+  role: Trainee, Concept to Product Lab · Intern, Cisco Networking Academy

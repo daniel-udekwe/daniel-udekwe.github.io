@@ -1,0 +1,14 @@
+<!-- Home page news: every item in _news/, newest first, as a dated bullet list -->
+<ul class="news-home">
+  {% assign news = site.news | sort: 'date' | reverse %}
+  {% for item in news %}
+    <li>
+      <span class="news-date">[{{ item.date | date: '%b %Y' }}]</span>
+      {% if item.inline %}
+        {{ item.content | remove: '<p>' | remove: '</p>' | strip | emojify }}
+      {% else %}
+        <a href="{{ item.url | relative_url }}">{{ item.title }}</a>
+      {% endif %}
+    </li>
+  {% endfor %}
+</ul>

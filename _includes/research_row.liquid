@@ -1,0 +1,60 @@
+<!-- One row of the home page research list. Expects `project`. -->
+{% assign project = include.project %}
+{% if project.loops %}
+  {% assign clip = project.loops[0].src %}
+  {% assign poster = project.loops[0].poster %}
+{% elsif project.loop %}
+  {% assign clip = project.loop %}
+  {% assign poster = project.loop_poster %}
+{% endif %}
+<div class="research-row{% unless project.selected %} research-extra{% endunless %}">
+  <div class="research-media">
+    <video
+      autoplay
+      loop
+      muted
+      playsinline
+      preload="metadata"
+      {% if poster %}
+        poster="{{ poster | relative_url }}"
+      {% endif %}
+      aria-label="{{ project.title }}"
+    >
+      <source src="{{ clip | relative_url }}" type="video/mp4">
+    </video>
+  </div>
+  <div class="research-text">
+    {% if project.paper %}
+      <a class="research-title" href="{{ project.paper }}">{{ project.title }}</a>
+    {% else %}
+      <span class="research-title">{{ project.title }}</span>
+    {% endif %}
+    {% if project.authors %}
+      <div class="research-authors">
+        {{ project.authors | replace: 'Daniel Udekwe', '<strong>Daniel Udekwe</strong>' }}
+      </div>
+    {% endif %}
+    {% if project.venue %}
+      <div class="research-venue">{{ project.venue }}</div>
+    {% endif %}
+    {% if project.abstract or project.key_results or project.paper or project.code %}
+      <div class="research-links">
+        {% if project.abstract %}<a href="#" class="research-toggle-btn" data-target="abstract">abstract</a>{% endif %}
+        {% if project.key_results %}<a href="#" class="research-toggle-btn" data-target="results">key results</a>{% endif %}
+        {% if project.paper %}<a href="{{ project.paper }}">paper</a>{% endif %}
+        {% if project.code %}<a href="{{ project.code }}">code</a>{% endif %}
+      </div>
+    {% endif %}
+    {% if project.description %}
+      <p class="research-tldr"><em>tl;dr:</em> {{ project.description }}</p>
+    {% endif %}
+    {% if project.abstract %}
+      <div class="research-more" data-panel="abstract" hidden>{{ project.abstract }}</div>
+    {% endif %}
+    {% if project.key_results %}
+      <ul class="research-more" data-panel="results" hidden>
+        {% for r in project.key_results %}<li>{{ r }}</li>{% endfor %}
+      </ul>
+    {% endif %}
+  </div>
+</div>
