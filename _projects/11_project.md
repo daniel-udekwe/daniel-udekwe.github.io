@@ -19,6 +19,7 @@ key_results:
 - Learned spatial influence reaches only one hop, while residual dependence extends to four hops. Boosted trees with two-hop spatial lags perform comparably.
 - Using test-period crash records to build the graph inflates skill by 0.011–0.014, and spatially held-out validation is 2.5–4 times more variable than random splits.
 - 'The study sets practical evaluation requirements for spatial GeoAI: leakage-free graph construction, strong spatial baselines, dependence diagnostics, spatial validation and multi-scale assessment.'
+home_order: 4
 ---
 
 **Daniel Udekwe, Qianwen (Vivian) Guo** · Under review

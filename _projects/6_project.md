@@ -11,6 +11,7 @@ loop_poster: /assets/video/loops/robot-fleet.jpg
 showcase_order: 9
 showcase_size: wide
 abstract: Sidewalk delivery robots must decide, around uncertain pedestrians, whether to go, yield or ask a remote human operator for help, and operators can only assist a few robots at once. This project formulates those joint go, yield and ask decisions across a robot fleet as a quadratic unconstrained binary optimization (QUBO) problem, so that limited human assistance goes where it is needed most.
+home_order: 1
 ---
 
 ## Coordinating Human Assistance in Multi-Robot Fleets

@@ -18,6 +18,7 @@ key_results:
 - Quantum connectivity decisions match exhaustive classical reachability analysis with zero mismatches across test networks.
 - Qiskit simulations reproduce exact reliability values (0.3837 exact vs. 0.3841 estimated on the example network), with the expected quadratic query-complexity advantage over Monte Carlo sampling.
 - Sensitivity and intervention analyses rank improvements such as added service frequency, redundancy and emergency contraflow by their effect on reliability.
+home_order: 7
 ---
 
 **Daniel Udekwe** · Under review

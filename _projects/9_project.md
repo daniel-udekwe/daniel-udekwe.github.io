@@ -19,6 +19,7 @@ key_results:
 - Lateral tracking error falls by a factor of 7–10.
 - Spacing error stays below 0.05 m with 300 ms delay and 20% packet loss, and remains stable through a 2 s communication blackout.
 - Simulated drawbar forces drop to about 111 N, compared with more than 2 kN under PI spacing.
+home_order: 5
 ---
 
 **Daniel Udekwe** · Under review

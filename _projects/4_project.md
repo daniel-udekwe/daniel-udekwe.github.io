@@ -21,6 +21,7 @@ loops:
     label: Oblique side impact
 showcase_order: 7
 abstract: This project uses finite element crash simulations to analyze how vehicles and pedestrians deform during collisions. The scenarios include a pedestrian struck at the front and rear of an SUV, and two vehicle-to-vehicle side impacts. Color contours highlight regions of high stress and deformation.
+home_order: 2
 ---
 
 ## Vehicle Crash Simulation

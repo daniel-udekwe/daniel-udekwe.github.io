@@ -11,6 +11,7 @@ loop_poster: /assets/video/loops/gaussian-splat.jpg
 showcase_order: 8
 showcase_size: wide
 abstract: This project reconstructs a real-world campus environment as a photorealistic 3D scene using Gaussian splatting, then places simulated pedestrians into it. The result is a realistic, explorable digital twin for studying pedestrian behavior and interactions with transportation infrastructure.
+home_order: 3
 ---
 
 ## Gaussian Splatting Digital Twin

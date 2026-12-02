@@ -18,6 +18,7 @@ key_results:
 - Optimized designs increase the share of older adults within 400 m of a bus stop by a median of 3.4 percentage points and cut perceived travel time by 4.8%.
 - Budget-preserving QAOA needs fewer objective evaluations than penalty-based simulated annealing in 81% of matched runs.
 - A classical constraint-preserving sampler does better still, showing the gains come mainly from constraint-preserving sampling. This sets a rigorous classical benchmark for future quantum optimization methods.
+home_order: 6
 ---
 
 **Daniel Udekwe, Ruimin Ke, Qianwen Guo** · Under review
