@@ -251,7 +251,7 @@ sass:
 # -----------------------------------------------------------------------------
 
 jekyll-minifier:
-  exclude: ["robots.txt"]
+  exclude: ["robots.txt", "airwake/*"] # the airwake demo ships pre-minified libraries; leave them as they are
   uglifier_args:
     harmony: true
 
