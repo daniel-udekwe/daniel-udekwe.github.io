@@ -1,0 +1,62 @@
+{
+ "inputs": [
+  "is_pickup",
+  "is_box_truck",
+  "is_van",
+  "speed_mps",
+  "yaw_deg",
+  "inlet_ti",
+  "dock_x_rel_len",
+  "dock_z",
+  "bed_length",
+  "bed_wall_height",
+  "box_height",
+  "cab_box_gap",
+  "cab_height",
+  "cab_length",
+  "dock_frac",
+  "ground_clearance",
+  "height",
+  "hood_height",
+  "hood_length",
+  "length",
+  "nose_height",
+  "nose_length",
+  "width"
+ ],
+ "outputs": [
+  "u",
+  "v",
+  "w",
+  "uu",
+  "vv",
+  "ww",
+  "uv",
+  "uw",
+  "vw"
+ ],
+ "output_units": "velocity / air speed; stresses / air speed^2; vehicle axes (x along the vehicle, z up)",
+ "positions": "metres from the dock centre",
+ "grid": {
+  "x": [
+   -2.0,
+   15.0,
+   69
+  ],
+  "y": [
+   -3.0,
+   8.5,
+   47
+  ],
+  "z": [
+   -0.2,
+   4.8,
+   21
+  ]
+ },
+ "families": [
+  "pickup",
+  "box_truck",
+  "van"
+ ]
+}
