@@ -341,7 +341,7 @@ async function evaluate() {
 
 // ---------- scene ----------
 let renderer, scene, camera, controls, vehGroup, bodyMesh, pad, padMat, occ, lines, points, pPos, pCol, pAge, arrows, pathMesh, dashes = [], scenery = [], props = [];
-const NP = 2000;
+const NP = 6000;
 const T = (x, y, z) => new THREE.Vector3(x, z, -y);   // simulation (x rearwards along the vehicle, y left, z up) -> three.js
 const dockW = () => { const d = V[state.veh].dock; return [d.x + state.dock[0], d.y + state.dock[1], d.z + state.dock[2]]; };
 function buildScene() {
@@ -373,7 +373,7 @@ function buildScene() {
   const geo = new THREE.BufferGeometry();
   pPos = new Float32Array(NP * 3); pCol = new Float32Array(NP * 3); pAge = new Float32Array(NP);
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NP * 3), 3)); geo.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
-  points = new THREE.Points(geo, new THREE.PointsMaterial({size: 0.07, vertexColors: true})); points.visible = false; scene.add(points);
+  points = new THREE.Points(geo, new THREE.PointsMaterial({size: 0.05, vertexColors: true})); points.visible = false; scene.add(points);
   addEventListener('resize', resize); resize();
   setVehicle();
   renderer.setAnimationLoop(frame);
@@ -382,36 +382,81 @@ function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h
 
 // roadside buildings and other traffic: scenery that scrolls past (not part of the airflow)
 const SPAN = [-90, 110];
+function windowTexture(glass, frame, cols, rows) {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+  g.fillStyle = frame; g.fillRect(0, 0, 64, 64);
+  g.fillStyle = glass; for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) g.fillRect(4 + i * 64 / cols, 6 + j * 64 / rows, 64 / cols - 8, 64 / rows - 12);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t;
+}
 function buildScenery() {
-  const r = rng(7), white = new THREE.MeshLambertMaterial({color: 0xffffff}), edge = new THREE.LineBasicMaterial({color: 0xc9ced5});
-  const box = new THREE.BoxGeometry(1, 1, 1), boxEdges = new THREE.EdgesGeometry(box);
+  const r = rng(7), box = new THREE.BoxGeometry(1, 1, 1);
+  const kinds = [
+    {tex: windowTexture('#a9b8c8', '#f7f7f5', 2, 1), roof: 0xe9ebee, cell: [3.2, 3.4]},   // offices: rows of windows
+    {tex: windowTexture('#8fa3b8', '#dfe5eb', 1, 1), roof: 0xd5dbe2, cell: [2.2, 3.6]},   // glass towers
+    {tex: windowTexture('#b9c3cc', '#efe9e1', 3, 2), roof: 0xe2ddd5, cell: [4.5, 5.6]},   // flats
+  ];
+  const mat = (k, ru, rv) => { const t = k.tex.clone(); t.needsUpdate = true; t.repeat.set(ru, rv); return new THREE.MeshLambertMaterial({map: t}); };
   for (const side of [1, -1]) {
     let x = SPAN[0];
     while (x < SPAN[1]) {
-      const w = 6 + r() * 10, dpt = 6 + r() * 10, h = 5 + r() ** 1.6 * 26, y = side * ((side > 0 ? 13 : 17) + r() * 6) + side * dpt / 2;
-      const g = new THREE.Group(), m = new THREE.Mesh(box, white); m.scale.set(w, h, dpt); m.position.y = h / 2; m.castShadow = m.receiveShadow = true;
-      const e = new THREE.LineSegments(boxEdges, edge); e.scale.copy(m.scale); e.position.copy(m.position);
-      g.add(m, e);
-      if (r() < 0.35) { const t = new THREE.Mesh(box, white), h2 = 3 + r() * 6; t.scale.set(w * 0.55, h2, dpt * 0.55); t.position.y = h + h2 / 2; const e2 = new THREE.LineSegments(boxEdges, edge); e2.scale.copy(t.scale); e2.position.copy(t.position); g.add(t, e2); }
+      const k = kinds[Math.floor(r() * 3)], w = 7 + r() * 10, dpt = 7 + r() * 10, h = k === kinds[1] ? 18 + r() * 24 : 6 + r() ** 1.5 * 20;
+      const y = side * ((side > 0 ? 13 : 17) + r() * 5) + side * dpt / 2, g = new THREE.Group();
+      const roof = new THREE.MeshLambertMaterial({color: k.roof});
+      const mx = mat(k, dpt / k.cell[0], h / k.cell[1]), mz = mat(k, w / k.cell[0], h / k.cell[1]);
+      const m = new THREE.Mesh(box, [mx, mx, roof, roof, mz, mz]); m.scale.set(w, h, dpt); m.position.y = h / 2; m.castShadow = m.receiveShadow = true; g.add(m);
+      const par = new THREE.Mesh(box, roof); par.scale.set(w + 0.3, 0.5, dpt + 0.3); par.position.y = h + 0.25; g.add(par);   // parapet
+      for (let u = 0, nu = 1 + Math.floor(r() * 3); u < nu; u++) {                                                       // rooftop plant
+        const ru = new THREE.Mesh(box, new THREE.MeshLambertMaterial({color: 0xc3c8cf})), a = 1.5 + r() * 3;
+        ru.scale.set(a, 1 + r() * 1.5, a * (0.6 + r() * 0.6)); ru.position.set((r() - 0.5) * (w - a - 1), h + 0.5 + ru.scale.y / 2, (r() - 0.5) * (dpt - a - 1)); g.add(ru);
+      }
       g.position.set(x + w / 2, 0, -y); scene.add(g); scenery.push({obj: g, rel: 0});
-      x += w + 2 + r() * 6;
+      x += w + 3 + r() * 7;
     }
   }
-  // cars in the neighbouring lanes, each with its own speed relative to ours
-  const cols = [0xd3d8de, 0xc7ccd3, 0xdfe3e8, 0xbfc5cc];
-  const lanes = [[3.8, -2.5, [-40, -12, 22, 50, 80]], [-3.8, 3, [-55, -22, 18, 44, 70]]];
+  // traffic in the neighbouring lanes, each vehicle with its own speed relative to ours
+  const paints = [0xf4f5f7, 0xb9bfc7, 0x2a2e35, 0x3b5b8c, 0xa8323e, 0x7c848f, 0xe8e2d4];
+  const types = ['sedan', 'suv', 'hatch', 'sedan', 'van', 'semi', 'suv', 'hatch'];
+  const lanes = [[3.8, -2.5, [-48, -20, 14, 40, 66, 92]], [-3.8, 3, [-62, -30, 20, 46, 74]]];
   let n = 0;
   for (const [y, rel, xs] of lanes) for (const x0 of xs) {
-    const car = makeCar(cols[n++ % 4], r() < 0.3);
+    const car = makeCar(types[n % types.length], paints[(n * 3) % paints.length]); n++;
     car.position.copy(T(x0, y, 0)); scene.add(car); scenery.push({obj: car, rel: rel + (r() - 0.5) * 2});
   }
 }
-function makeCar(col, van) {
-  const g = new THREE.Group(), mat = new THREE.MeshLambertMaterial({color: col}), dark = new THREE.MeshLambertMaterial({color: 0x6b7280});
-  const L = van ? 5.2 : 4.5, Hb = van ? 1.9 : 0.75;
-  const b = new THREE.Mesh(new THREE.BoxGeometry(L, Hb, 1.8), mat); b.position.y = 0.35 + Hb / 2; g.add(b);
-  if (!van) { const c = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.6, 1.6), mat); c.position.set(0.2, 0.35 + Hb + 0.3, 0); g.add(c); }
-  for (const [a, s] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.22, 16), dark); w.rotation.x = Math.PI / 2; w.position.set(a * L * 0.32, 0.33, s * 0.85); g.add(w); }
+// Cars built from a side profile, extruded across the width, with glass, wheels and lights. Front faces -x.
+const PROFILES = {
+  sedan: {W: 1.82, pts: [[0, .32], [0, .72], [.12, .8], [1.15, .9], [1.9, 1.38], [3.15, 1.42], [3.85, 1.0], [4.6, .96], [4.66, .62], [4.6, .32]], glass: [[1.24, .94], [1.93, 1.33], [3.1, 1.36], [3.72, 1.0]], wheels: [.95, 3.65], r: .33},
+  hatch: {W: 1.76, pts: [[0, .32], [0, .72], [.12, .8], [.95, .9], [1.65, 1.42], [3.6, 1.46], [3.95, 1.0], [4.0, .32]], glass: [[1.04, .94], [1.68, 1.37], [3.52, 1.4], [3.84, 1.02]], wheels: [.8, 3.25], r: .32},
+  suv: {W: 1.92, pts: [[0, .4], [0, .9], [.12, 1.0], [1.05, 1.1], [1.7, 1.74], [4.55, 1.78], [4.75, 1.2], [4.75, .4]], glass: [[1.14, 1.14], [1.73, 1.68], [4.45, 1.71], [4.62, 1.22]], wheels: [1.0, 3.85], r: .38},
+  van: {W: 1.98, pts: [[0, .38], [0, 1.0], [.4, 1.25], [.95, 2.1], [5.3, 2.15], [5.3, .38]], glass: [[.5, 1.3], [.98, 2.02], [1.6, 2.04], [1.6, 1.3]], wheels: [.85, 4.4], r: .35},
+};
+function makeCar(type, paint) {
+  const g = new THREE.Group(), body = new THREE.MeshLambertMaterial({color: paint}), glassM = new THREE.MeshLambertMaterial({color: 0x39424d});
+  const tyre = new THREE.MeshLambertMaterial({color: 0x30343a}), rim = new THREE.MeshLambertMaterial({color: 0xc9ced4});
+  const lightF = new THREE.MeshBasicMaterial({color: 0xfff6d8}), lightR = new THREE.MeshBasicMaterial({color: 0xc0392b});
+  const ext = (pts, w, mat, bevel) => {
+    const sh = new THREE.Shape(pts.map(p => new THREE.Vector2(p[0], p[1])));
+    const geo = new THREE.ExtrudeGeometry(sh, {depth: w, bevelEnabled: bevel, bevelThickness: .06, bevelSize: .05, bevelSegments: 2, curveSegments: 4});
+    geo.translate(0, 0, -w / 2); const m = new THREE.Mesh(geo, mat); g.add(m); return m;
+  };
+  const wheel = (x, z, r) => { for (const [rad, wid, m] of [[r, .24, tyre], [r * .6, .25, rim]]) {
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(rad, rad, wid, 18), m); c.rotation.x = Math.PI / 2; c.position.set(x, r, z); g.add(c); } };
+  const lamp = (x, y, z, m) => { const b = new THREE.Mesh(new THREE.BoxGeometry(.06, .12, .32), m); b.position.set(x, y, z); g.add(b); };
+  if (type === 'semi') {                    // tractor unit and box trailer
+    const cab = PROFILES.van; ext([[0, .5], [0, 1.4], [.3, 2.9], [2.3, 3.0], [2.3, .5]], 2.4, body, true);
+    ext([[.32, 1.9], [.5, 2.75], [1.2, 2.78], [1.2, 1.9]], 2.44, glassM, false);
+    const tr = new THREE.Mesh(new THREE.BoxGeometry(12.5, 2.9, 2.5), new THREE.MeshLambertMaterial({color: 0xf2f3f5})); tr.position.set(9.0, 2.45, 0); g.add(tr);
+    for (const x of [1.0, 2.9, 3.9, 13.0, 14.1]) for (const z of [1.05, -1.05]) wheel(x, z, .5);
+    for (const z of [.85, -.85]) { lamp(-.06, 1.0, z, lightF); lamp(15.28, 1.2, z, lightR); }
+    g.position.y = 0; g.traverse(o => { if (o.isMesh) o.castShadow = true; }); g.children.forEach(c => c.position.x -= 7.5); return g;
+  }
+  const P = PROFILES[type];
+  ext(P.pts, P.W - .1, body, true);
+  ext(P.glass, P.W - .04, glassM, false);
+  for (const x of P.wheels) for (const z of [P.W / 2 - .1, -(P.W / 2 - .1)]) wheel(x, z, P.r);
+  const L = P.pts.reduce((m, p) => Math.max(m, p[0]), 0), yl = P.pts[1][1] - .08;
+  for (const z of [P.W / 2 - .3, -(P.W / 2 - .3)]) { lamp(-.08, yl, z, lightF); lamp(L + .06, yl + .06, z, lightR); }
+  g.children.forEach(c => c.position.x -= L / 2);
   g.traverse(o => { if (o.isMesh) o.castShadow = true; });
   return g;
 }
@@ -456,26 +501,39 @@ const BG = [243, 244, 246];
 
 // ---------- field drawing ----------
 function drawField() { drawLines(); drawArrows(); drawLegend(); for (let i = 0; i < NP; i++) respawn(i, true); points.visible = state.vis === 'parts'; }
+// Streamlines carry pulses that travel at the local wind speed: each vertex stores the travel time from the
+// start of its line, and the shader lights up a moving band of travel time.
+const lineMat = new THREE.ShaderMaterial({
+  uniforms: {uTime: {value: 0}},
+  vertexShader: `attribute vec3 lcol; attribute float tau; varying vec3 vCol; varying float vTau;
+    void main(){ vCol = lcol; vTau = tau; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `uniform float uTime; varying vec3 vCol; varying float vTau;
+    void main(){ float ph = fract(vTau * 7.0 - uTime * 0.9);
+      float a = 0.22 + 0.78 * smoothstep(0.0, 0.08, ph) * pow(1.0 - ph, 2.2);
+      gl_FragColor = vec4(mix(vec3(0.953, 0.957, 0.965), vCol, a), 1.0); }`,
+});
 function drawLines() {
   if (lines) { scene.remove(lines); lines.geometry.dispose(); }
-  const F = field, d = F.v.dock, s = [0, 0, 0, 0], pos = [], col = [], C = colourer(F), seeds = [];
-  for (let y = -2.5; y <= 2.51; y += 0.5) for (let z = Math.max(F.g.zs[0] + 0.05, 0.1); z <= 3.0; z += 0.3) seeds.push([F.g.xs[0] + 0.01, y + (z * 7 % 1) * 0.15, z]);
+  const F = field, d = F.v.dock, s = [0, 0, 0, 0], pos = [], col = [], tau = [], C = colourer(F), seeds = [];
+  for (let y = -2.7; y <= 2.71; y += 0.3) for (let z = Math.max(F.g.zs[0] + 0.05, 0.08); z <= 3.2; z += 0.18) seeds.push([F.g.xs[0] + 0.01, y + (z * 7.3 % 1) * 0.12, z]);
   for (const sd of seeds) {
-    let [x, y, z] = sd, prev = null;
+    let [x, y, z] = sd, prev = null, t = Math.random() * 0.2;
     for (let n = 0; n < 240; n++) {
       if (!sample(F, x, y, z, s) || inside(x, y, z)) break;
       const fade = Math.min(1, n / 10) * Math.min(1, (240 - n) / 40), c = C.f(s).map((v, k) => (BG[k] + fade * (v - BG[k])) / 255);
       const cur = [d.x + x, d.z + z, -(d.y + y)];
-      if (prev) { pos.push(...prev.p, ...cur); col.push(...prev.c, ...c); }
-      prev = {p: cur, c};
+      if (prev) { pos.push(...prev.p, ...cur); col.push(...prev.c, ...c); tau.push(prev.t, t); }
+      prev = {p: cur, c, t};
       const sp = Math.hypot(s[0], s[1], s[2]) || 1, h = 0.09 / sp, mx = x + s[0] * h, my = y + s[1] * h, mz = z + s[2] * h;
       if (!sample(F, mx, my, mz, s)) break;
-      const h2 = 0.18 / (Math.hypot(s[0], s[1], s[2]) || 1); x += s[0] * h2; y += s[1] * h2; z += s[2] * h2;
+      const sp2 = Math.hypot(s[0], s[1], s[2]) || 1, h2 = 0.18 / sp2; x += s[0] * h2; y += s[1] * h2; z += s[2] * h2;
+      t += h2;                                   // seconds of travel for this step
     }
   }
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  lines = new THREE.LineSegments(g, new THREE.LineBasicMaterial({vertexColors: true, transparent: true, opacity: 0.75, depthWrite: false}));
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('lcol', new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute('tau', new THREE.Float32BufferAttribute(tau, 1));
+  lines = new THREE.LineSegments(g, lineMat);
   lines.visible = state.vis === 'lines'; scene.add(lines);
 }
 function drawArrows() {
@@ -722,6 +780,7 @@ let lastT = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
   controls.update();
+  if (!reduce.matches) lineMat.uniforms.uTime.value = now / 1000;
   if (!reduce.matches && field) {
     // the vehicle drives towards -x, so the road and buildings run past it towards +x; other cars move at their own pace
     const vroad = field.speed * 0.25;
