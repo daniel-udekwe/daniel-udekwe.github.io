@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Airwake docking demo</title>
-<meta name="claude:search" content="Interactive 3D demo of the airflow around a moving pickup, box truck or van, predicted in the browser by a learned model. Pick a vehicle and drag speed, crosswind and turbulence sliders to see the wake, wind and gust strength over the drone dock, then fly a DJI drone's landing or take-off through it. Dark ocean-blue viewer with flowing particles and coloured slices, like a wind-tunnel visualisation.">
+<meta name="claude:search" content="Interactive 3D demo of drone docking on a moving pickup, box truck or van. A learned airflow model runs in the browser; a green surface wraps the pocket of air where the chosen DJI drone can hold position, streamlines show the wake, and a map shows which speeds and crosswinds allow docking. Dark ocean-blue wind-tunnel style viewer with a drone flying the landing.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600&display=swap">
 <style>
-:root{color-scheme:dark;--bg:#0a2540;--panel:#0f3157;--line:#1f4a78;--ink:#ffffff;--muted:#b9cde3;--sky:#8fd3ff;--pink:#ff5c8a}
+:root{color-scheme:dark;--bg:#0a2540;--panel:#0f3157;--line:#1f4a78;--ink:#ffffff;--muted:#b9cde3;--sky:#8fd3ff;--pink:#ff5c8a;--green:#6ee7a8;--amber:#ffc46b}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
 h1,h2{margin:0;line-height:1.05;font-weight:600}
@@ -23,59 +23,69 @@ header h1{font-size:clamp(26px,3.4vw,40px);font-weight:300}
 header p{margin:0;color:var(--muted);font-size:15px}
 </style>
 <header>
-  <h1>Airflow over the drone dock</h1>
-  <p id="sub">Predicted in your browser by a model trained on 300 vehicle simulations.</p>
+  <h1 id="headline">Where a drone can dock on a moving vehicle</h1>
+  <p>Airflow predicted in your browser by a model trained on 300 vehicle simulations.</p>
 </header>
 
 <style>
 main{display:flex;flex-wrap:wrap;align-items:flex-start;gap:16px;padding:0 24px 16px;max-width:1440px;margin:0 auto}
-#viewer{flex:999 1 560px;position:relative;height:min(68vh,680px);min-height:380px;border-radius:12px;overflow:hidden;background:#06192d}
+#viewer{flex:999 1 560px;position:relative;height:min(72vh,720px);min-height:400px;border-radius:12px;overflow:hidden;background:#06192d}
 @media(min-width:900px){#viewer{position:sticky;top:12px}}
 #viewer canvas{display:block;width:100%;height:100%}
 #load{position:absolute;inset:0;display:grid;place-content:center;gap:10px;text-align:center;background:#06192d;color:var(--muted)}
 #load b{color:var(--ink);font-weight:600}
 #bar{width:260px;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
 #bar i{display:block;height:100%;width:0;background:var(--sky)}
-#legend{position:absolute;left:12px;bottom:12px;display:grid;grid-template-columns:auto 140px auto;align-items:center;gap:4px 8px;padding:6px 10px;border-radius:8px;background:rgba(6,25,45,.8);font-size:13px;color:var(--muted)}
-#ramp{width:140px;height:10px;border-radius:3px}
-#qty{grid-column:1/-1;grid-row:1;color:var(--ink)}
-#hint{position:absolute;right:12px;top:10px;font-size:13px;color:var(--muted)}
-aside{flex:1 1 300px;max-width:380px;display:flex;flex-direction:column;gap:14px}
+.over{position:absolute;padding:8px 12px;border-radius:8px;background:rgba(6,25,45,.82);font-size:13px;color:var(--muted)}
+#legend{left:12px;bottom:12px;display:grid;grid-template-columns:auto 120px auto;align-items:center;gap:4px 8px}
+#legend .t{grid-column:1/-1;color:var(--ink)}
+#legend .z{grid-column:1/-1;display:flex;align-items:center;gap:8px}
+#legend .z i{width:14px;height:14px;border-radius:3px;background:var(--green);opacity:.8}
+#ramp{width:120px;height:10px;border-radius:3px}
+#hint{right:12px;top:10px}
+#banner{left:12px;top:10px;right:200px;color:var(--ink);font-size:15px;display:none}
+aside{flex:1 1 320px;max-width:400px;display:flex;flex-direction:column;gap:14px}
 .card{background:var(--panel);border-radius:12px;padding:16px}
 .card h2{font-size:15px;color:var(--muted);font-weight:600;margin-bottom:10px}
 .seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-.seg button{min-height:44px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer}
+.seg button{min-height:44px;border-radius:8px;border:1px solid var(--line);background:transparent;color:var(--ink);cursor:pointer;padding:4px}
 .seg button[aria-pressed=true]{background:var(--sky);border-color:var(--sky);color:#06192d;font-weight:600}
 .row{display:grid;gap:4px;margin-top:12px}
 .row label{display:flex;justify-content:space-between;gap:8px}
-.row output{color:var(--sky);font-weight:600}
+.row output{color:var(--sky);font-weight:600;white-space:nowrap}
 input[type=range]{width:100%;height:32px;accent-color:var(--sky)}
-.note{font-size:13px;color:var(--muted);margin:2px 0 0}
-#warn{display:none;margin-top:10px;font-size:13px;color:#ffc2d3}
-.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.fig b{display:block;font-size:26px;font-weight:600;line-height:1.1;overflow-wrap:anywhere}
-.fig span{font-size:13px;color:var(--muted)}
-.fig.alert b{color:var(--pink)}
-.checks label{display:flex;gap:10px;align-items:center;min-height:36px}
-.checks input{width:18px;height:18px;accent-color:var(--sky)}
 select{width:100%;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 10px;font-size:16px}
+.note{font-size:13px;color:var(--muted);margin:4px 0 0}
+#warn{display:none;margin-top:10px;font-size:13px;color:#ffc2d3}
 .btns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0}
 .go{min-height:48px;border-radius:8px;border:0;background:var(--pink);color:#fff;font-weight:600;cursor:pointer}
 .go.alt{background:transparent;border:1px solid var(--pink);color:var(--ink)}
-.go:disabled{opacity:.5;cursor:default}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.fig b{display:block;font-size:24px;font-weight:600;line-height:1.1;overflow-wrap:anywhere}
+.fig span{font-size:13px;color:var(--muted)}
 .verdict{margin:12px 0 0;font-size:15px}
 .verdict.bad{color:#ffc2d3}.verdict.good{color:#b8f0d0}
+.checks label{display:flex;gap:10px;align-items:center;min-height:36px}
+.checks input{width:18px;height:18px;accent-color:var(--sky)}
+#map{width:100%;height:auto;display:block;cursor:pointer;border-radius:6px}
+.keys{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--muted);margin-top:8px}
+.keys i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:5px;vertical-align:-1px}
 </style>
 <main>
-  <section id="viewer" aria-label="3D view of the vehicle and the airflow around it">
+  <section id="viewer" aria-label="3D view of the vehicle, its airflow and the drone">
     <div id="load"><b id="loadmsg">Loading the model</b><div id="bar"><i></i></div><span id="loadsub"></span></div>
-    <div id="hint">Drag to orbit · scroll to zoom</div>
-    <div id="legend"><span id="lo">0</span><canvas id="ramp" width="140" height="10"></canvas><span id="hi"></span><span id="qty"></span></div>
+    <div id="banner" class="over"></div>
+    <div id="hint" class="over">Drag to orbit · scroll to zoom</div>
+    <div id="legend" class="over">
+      <span class="z"><i></i><span id="zonekey">Where the drone can hover</span></span>
+      <span class="t" id="qty">Streamlines: gust strength, m/s</span>
+      <span id="lo">0</span><canvas id="ramp" width="120" height="10"></canvas><span id="hi"></span>
+    </div>
   </section>
 
   <aside>
     <div class="card">
-      <h2>Vehicle</h2>
+      <h2>Vehicle and wind</h2>
       <div class="seg" id="veh" role="group" aria-label="Vehicle"></div>
       <div class="row"><label for="speed"><span>Vehicle speed</span><output id="speedv"></output></label>
         <input id="speed" type="range" min="10" max="30" step="0.5" value="22"></div>
@@ -88,26 +98,15 @@ select{width:100%;min-height:44px;border-radius:8px;border:1px solid var(--line)
     </div>
 
     <div class="card">
-      <h2>Over the dock</h2>
-      <div class="figs">
-        <div class="fig" id="fgust"><b id="gust">–</b><span>gust strength, m/s</span></div>
-        <div class="fig"><b id="mean">–</b><span>steady wind relative to the vehicle, m/s</span></div>
-        <div class="fig"><b id="dir">–</b><span>direction it blows from</span></div>
-        <div class="fig"><b id="ms">–</b><span>model run time</span></div>
-      </div>
-      <p class="note">Averaged over the 1.2 m box from 0.3 to 1.5 m above the dock.</p>
-    </div>
-
-    <div class="card" id="dronecard">
       <h2>Drone</h2>
       <div class="seg" id="drn" role="group" aria-label="Drone"></div>
       <p class="note" id="dspec"></p>
       <div class="row"><label for="app"><span>Approach</span></label>
-        <select id="app"><option value="behind">From behind, in the wake</option><option value="above">Straight down from above</option><option value="side">From the upwind side</option></select></div>
+        <select id="app"><option value="behind">From behind, low through the wake</option><option value="above">Straight down from above</option><option value="side">From the upwind side</option></select></div>
       <div class="row"><label for="vapp"><span>Approach speed relative to the vehicle</span><output id="vappv"></output></label>
         <input id="vapp" type="range" min="0.5" max="3" step="0.25" value="1.5"></div>
       <div class="btns"><button type="button" id="land" class="go">Land</button><button type="button" id="takeoff" class="go alt">Take off</button></div>
-      <div class="figs" id="dres">
+      <div class="figs">
         <div class="fig"><b id="rair">–</b><span>peak airspeed needed, m/s</span></div>
         <div class="fig"><b id="rtilt">–</b><span>peak tilt used</span></div>
         <div class="fig"><b id="rmiss">–</b><span id="rmissl">typical miss at touchdown</span></div>
@@ -116,18 +115,25 @@ select{width:100%;min-height:44px;border-radius:8px;border:1px solid var(--line)
       <p class="verdict" id="verdict">Press Land to fly the approach through the predicted airflow.</p>
     </div>
 
+    <div class="card">
+      <h2 id="maph">Where this drone can dock</h2>
+      <canvas id="map" width="360" height="250" role="img" aria-label="Map of vehicle speed against crosswind showing where docking works"></canvas>
+      <div class="keys"><span><i style="background:#2f9e6b"></i>Lands reliably</span><span><i style="background:#b9852f"></i>Sometimes misses</span><span><i style="background:#a8325a"></i>Can't keep pace or misses</span></div>
+      <p class="note" id="mapnote">Each square: 12 simulated landings on the approach chosen above. Tap a square to try it.</p>
+    </div>
+
     <div class="card checks">
       <h2>Show</h2>
-      <div class="seg" id="q" role="group" aria-label="Colour slices by">
+      <label><input id="sz" type="checkbox" checked> Where the chosen drone can hover</label>
+      <label><input id="sl" type="checkbox" checked> Streamlines</label>
+      <label><input id="fc" type="checkbox" checked> Follow the drone during a flight</label>
+      <label><input id="sp" type="checkbox"> Moving air particles</label>
+      <label><input id="ss" type="checkbox"> Slices through the dock</label>
+      <div class="seg" id="q" role="group" aria-label="Colour by" style="margin-top:8px">
         <button type="button" data-q="gust" aria-pressed="true">Gusts</button>
         <button type="button" data-q="speed" aria-pressed="false">Wind speed</button>
         <button type="button" data-q="up" aria-pressed="false">Up/down</button>
       </div>
-      <label><input id="sv" type="checkbox" checked> Vertical slice through the dock</label>
-      <label><input id="sh" type="checkbox" checked> Horizontal slice</label>
-      <div class="row"><label for="hgt"><span>Horizontal slice above the dock</span><output id="hgtv"></output></label>
-        <input id="hgt" type="range" min="0.25" max="4.5" step="0.25" value="1"></div>
-      <label><input id="sp" type="checkbox" checked> Moving air particles</label>
     </div>
   </aside>
 </main>
@@ -138,24 +144,24 @@ footer p{margin:6px 0;max-width:900px}
 footer b{color:var(--ink);font-weight:600}
 </style>
 <footer>
-  <p><b>What you're seeing.</b> The vehicle sits still while the road and air move past, as in a wind tunnel. The air comes from ahead and to one side at the angle set by speed and crosswind. Colours show the time-averaged flow from the learned model; particles follow the mean flow, slowed down about ten times.</p>
-  <p><b>How accurate it is.</b> The model is 0.03–0.05 of air speed off the simulations it learned from, including at crosswind angles beyond its training range. The simulations themselves are about 0.15–0.20 of air speed off wind-tunnel measurements of a standard test body, and overpredict flow separation over rounded front edges.</p>
-  <p><b>The drone model is simplified.</b> Mass, top speed and tilt limit are DJI's published figures (the Avata 2's tilt limit is estimated); its drag area follows from them. Gusts come from the predicted turbulence, with eddies about 1.5 m across; each drone holds its path with an estimated position controller. Touchdown counts as on the pad when the whole drone lands within it. The drone's own downwash on the vehicle's flow is ignored.</p>
+  <p><b>What you're seeing.</b> The vehicle sits still while the road and air move past, as in a wind tunnel. The green surface wraps the air the chosen drone can hover in while keeping pace with the vehicle: everywhere else, that needs more airspeed than the drone's top speed, or gusts would push it more than 15 cm. Streamlines follow the time-averaged flow, coloured by gust strength.</p>
+  <p><b>How accurate it is.</b> The airflow model is 0.03–0.05 of air speed off the simulations it learned from, including at crosswind angles beyond its training range. The simulations are about 0.15–0.20 of air speed off wind-tunnel measurements of a standard test body, and overpredict flow separation over rounded front edges.</p>
+  <p><b>The drone model is simplified.</b> Mass, size, top speed and tilt limit are DJI's published figures (the Avata 2's tilt limit is estimated); drag follows from them. Gusts come from the predicted turbulence, with eddies about 1.5 m across; an estimated position controller holds the path. Positioning error, the drone's own downwash and catching up with the vehicle are not modelled.</p>
   <p id="mver"></p>
 </footer>
 
 <script src="three.min.js"></script>
 <script src="OrbitControls.js"></script>
+<script src="MarchingCubes.js"></script>
 <script type="module">
 import * as ort from './ort.wasm.bundle.min.mjs';
 {
 const $ = (i) => document.getElementById(i);
-const H = 0.5;                                    // model evaluation grid (m)
-const DEG = Math.PI / 180;
+const H = 0.5, DEG = Math.PI / 180;
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 let V = [], meta, session, field = null, busy = false, again = false;
-const state = Object.assign({veh: 1, speed: 22, wind: 5, ti: 5, q: 'gust', sv: true, sh: true, hgt: 1, sp: true, drn: 1, app: 'behind', vapp: 1.5},
-                            window.claude?.hot?.data || {});
+const state = Object.assign({veh: 0, speed: 22, wind: 5, ti: 5, q: 'gust', drn: 1, app: 'behind', vapp: 1.5,
+                             sz: true, sl: true, fc: true, sp: false, ss: false}, window.claude?.hot?.data || {});
 
 // ---------- loading ----------
 async function fetchBytes(url, label, total) {
@@ -180,11 +186,10 @@ async function boot() {
     ort.env.wasm.wasmBinary = wasm.buffer;
     ort.env.wasm.numThreads = 1;
     const wj = JSON.parse(new TextDecoder().decode(await fetchBytes('model_weights.json', 'Model weights')));
-    const model = Uint8Array.from(atob(wj.onnx_b64), c => c.charCodeAt(0));
     $('loadmsg').textContent = 'Starting the model';
-    session = await ort.InferenceSession.create(model, {executionProviders: ['wasm']});
-    $('mver').textContent = `Model inputs: ${meta.inputs.length}. Vehicles shown are typical training cases (${V.map(v => v.case).join(', ')}).`;
-    buildScene(); buildUI(); $('load').remove(); schedule();
+    session = await ort.InferenceSession.create(Uint8Array.from(atob(wj.onnx_b64), c => c.charCodeAt(0)), {executionProviders: ['wasm']});
+    $('mver').textContent = `Vehicles shown are typical training cases (${V.map(v => v.case).join(', ')}).`;
+    buildScene(); buildUI(); $('load').remove(); schedule(); scheduleMap();
   } catch (e) {
     $('loadmsg').textContent = 'The model could not start';
     $('loadsub').textContent = String(e.message || e);
@@ -192,64 +197,113 @@ async function boot() {
 }
 
 // ---------- model ----------
-function conditions() {
-  const v = V[state.veh];
-  const yaw = Math.atan2(state.wind, state.speed) / DEG;
-  const air = Math.hypot(state.speed, state.wind);
-  return {v, yaw, air};
+let queue = Promise.resolve();                     // one model run at a time
+function infer(xyz, xr) {
+  const P = xyz.length / 3;
+  const job = queue.then(() => session.run({xyz: new ort.Tensor('float32', xyz, [1, P, 3]), x_raw: new ort.Tensor('float32', xr, [1, xr.length])}));
+  queue = job.catch(() => {});
+  return job.then(o => o.fields.data);
 }
+function cond(speed = state.speed, wind = state.wind) {
+  const v = V[state.veh], yaw = Math.atan2(wind, speed) / DEG, air = Math.hypot(speed, wind);
+  const f = Object.assign({}, v.features, {speed_mps: speed, yaw_deg: yaw, inlet_ti: state.ti / 100});
+  return {v, yaw, air, speed, wind, xr: Float32Array.from(meta.inputs.map(n => f[n] ?? 0)),
+          y1: 3 + 10 * Math.tan(yaw * DEG)};
+}
+const toVel = (f, i, air) => [f[9 * i] * air, f[9 * i + 1] * air, f[9 * i + 2] * air];
+const toGust = (f, i, air) => Math.sqrt(2 * 0.5 * Math.max(0, f[9 * i + 3] + f[9 * i + 4] + f[9 * i + 5]) * air * air / 3);
 
-function grid(v, yaw) {
-  const r = v.region, y1 = 3 + 10 * Math.tan(yaw * DEG);
+async function runField() {
+  const c = cond(), r = c.v.region;
   const ax = (a, b) => { const n = Math.floor((b - a) / H + 1e-6) + 1; return Array.from({length: n}, (_, i) => a + i * H); };
-  return {xs: ax(r.x[0], r.x[1]), ys: ax(r.y[0], y1), zs: ax(r.z[0], r.z[1])};
-}
-
-async function runModel() {
-  const {v, yaw, air} = conditions();
-  const g = grid(v, yaw), nx = g.xs.length, ny = g.ys.length, nz = g.zs.length, P = nx * ny * nz;
-  const xyz = new Float32Array(P * 3);
-  let p = 0;
-  for (const x of g.xs) for (const y of g.ys) for (const z of g.zs) { xyz[p++] = x; xyz[p++] = y; xyz[p++] = z; }
-  const feats = Object.assign({}, v.features, {speed_mps: state.speed, yaw_deg: yaw, inlet_ti: state.ti / 100});
-  const xr = Float32Array.from(meta.inputs.map(n => feats[n] ?? 0));
-  const t0 = performance.now();
-  const out = await session.run({xyz: new ort.Tensor('float32', xyz, [1, P, 3]), x_raw: new ort.Tensor('float32', xr, [1, xr.length])});
-  const ms = performance.now() - t0;
-  const f = out.fields.data;
+  const g = {xs: ax(r.x[0], r.x[1]), ys: ax(r.y[0], c.y1), zs: ax(r.z[0], r.z[1])};
+  const nx = g.xs.length, ny = g.ys.length, nz = g.zs.length, P = nx * ny * nz, xyz = new Float32Array(P * 3);
+  let p = 0; for (const x of g.xs) for (const y of g.ys) for (const z of g.zs) { xyz[p++] = x; xyz[p++] = y; xyz[p++] = z; }
+  const t0 = performance.now(), f = await infer(xyz, c.xr), ms = performance.now() - t0;
   const u = new Float32Array(P * 3), gust = new Float32Array(P);
-  for (let i = 0; i < P; i++) {
-    u[3 * i] = f[9 * i] * air; u[3 * i + 1] = f[9 * i + 1] * air; u[3 * i + 2] = f[9 * i + 2] * air;
-    const k = 0.5 * Math.max(0, f[9 * i + 3] + f[9 * i + 4] + f[9 * i + 5]) * air * air;
-    gust[i] = Math.sqrt(2 * k / 3);
-  }
-  return {v, yaw, air, g, nx, ny, nz, u, gust, ms, P};
+  for (let i = 0; i < P; i++) { const w = toVel(f, i, c.air); u.set(w, 3 * i); gust[i] = toGust(f, i, c.air); }
+  return {...c, g, nx, ny, nz, u, gust, ms, P};
 }
-
 function schedule() { if (busy) { again = true; return; } busy = true; again = false;
-  runModel().then(F => { field = F; drawField(); readouts(); }).catch(e => { $('ms').textContent = 'error'; console.error(e); })
+  runField().then(F => { field = F; refreshScene(); readouts(); }).catch(e => console.error(e))
     .finally(() => { busy = false; if (again) schedule(); }); }
 
-// trilinear sample of the field at dock-relative (x, y, z); null outside the region
-function sample(F, x, y, z, out) {
+function sample(F, x, y, z, out) {               // trilinear; false outside the region
   const fx = (x - F.g.xs[0]) / H, fy = (y - F.g.ys[0]) / H, fz = (z - F.g.zs[0]) / H;
   if (fx < 0 || fy < 0 || fz < 0 || fx > F.nx - 1 || fy > F.ny - 1 || fz > F.nz - 1) return false;
   const i = Math.min(F.nx - 2, fx | 0), j = Math.min(F.ny - 2, fy | 0), k = Math.min(F.nz - 2, fz | 0);
   const a = fx - i, b = fy - j, c = fz - k;
   out[0] = out[1] = out[2] = out[3] = 0;
   for (let di = 0; di < 2; di++) for (let dj = 0; dj < 2; dj++) for (let dk = 0; dk < 2; dk++) {
-    const w = (di ? a : 1 - a) * (dj ? b : 1 - b) * (dk ? c : 1 - c);
-    const n = ((i + di) * F.ny + (j + dj)) * F.nz + (k + dk);
+    const w = (di ? a : 1 - a) * (dj ? b : 1 - b) * (dk ? c : 1 - c), n = ((i + di) * F.ny + (j + dj)) * F.nz + (k + dk);
     out[0] += w * F.u[3 * n]; out[1] += w * F.u[3 * n + 1]; out[2] += w * F.u[3 * n + 2]; out[3] += w * F.gust[n];
   }
   return true;
 }
 
+// ---------- drones ----------
+// DJI's published mass, size, top speed and tilt limit; the Avata 2 tilt limit and the control bandwidths are estimates.
+const DRONES = [
+  {name: 'Avata 2', full: 'DJI Avata 2', m: 0.377, vmax: 16, tilt: 35, est: true, size: 0.21, w: 4.0, mode: 'Sport mode'},
+  {name: 'Mavic 3', full: 'DJI Mavic 3 Classic', m: 0.895, vmax: 21, tilt: 35, size: 0.38, w: 3.0, mode: 'S mode'},
+  {name: 'Matrice 350', full: 'DJI Matrice 350 RTK', m: 6.47, vmax: 23, tilt: 30, size: 0.81, w: 2.0, mode: 'no payload'},
+];
+const RHO = 1.225, G = 9.81, LG = 1.5, ZETA = 0.7, DRIFT_MAX = 0.15;
+for (const d of DRONES) d.cda = 2 * d.m * G * Math.tan(d.tilt * DEG) / (RHO * d.vmax ** 2);
+// how far a steady gust strength pushes a hovering drone (static response of its position loop, two sigma)
+const drift = (D, a, sig) => 2 * RHO * D.cda * Math.max(a, 1) * sig / (D.m * D.w * D.w);
+
+function randn(r) { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); }
+function rng(seed) { return () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296; }
+
+function nominal(kind, vapp, up, dt = 0.02) {   // dock-relative path; the last 0.8 m straight down at 0.5 m/s
+  const S = kind === 'above' ? [0, 0, 4] : kind === 'side' ? [0, -5, 1.2] : [5, 0, 0.6], A = [0, 0, 0.8], E = [0, 0, 0.05], pts = [];
+  const leg = (a, b, v) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), n = Math.max(1, Math.round(L / v / dt));
+    for (let i = 0; i < n; i++) { const t = i / n; pts.push({p: a.map((x, k) => x + t * (b[k] - x)), v: a.map((x, k) => (b[k] - x) / (n * dt))}); } };
+  leg(S, A, vapp); leg(A, E, 0.5); pts.push({p: E, v: [0, 0, 0]});
+  if (up) { pts.reverse(); for (const q of pts) q.v = q.v.map(x => -x); }
+  return pts;
+}
+
+// The model evaluated at every point of a path (free stream outside the trained region).
+async function pathAir(c, path) {
+  const n = path.length, xyz = new Float32Array(n * 3), r = c.v.region;
+  path.forEach((q, i) => xyz.set(q.p, 3 * i));
+  const f = await infer(xyz, c.xr), U = [], S = [];
+  const free = [Math.cos(c.yaw * DEG) * c.air, Math.sin(c.yaw * DEG) * c.air, 0];
+  path.forEach((q, i) => { const [x, y, z] = q.p, inside = x >= r.x[0] && x <= r.x[1] && y >= r.y[0] && y <= c.y1 && z >= r.z[0] && z <= r.z[1];
+    U.push(inside ? toVel(f, i, c.air) : free); S.push(inside ? toGust(f, i, c.air) : state.ti / 100 * c.air); });
+  return {U, S};
+}
+
+function fly(D, path, air, seed) {               // one flight with random gusts (Ornstein-Uhlenbeck) and a second-order position loop
+  const dt = 0.02, r = rng(seed), om = D.w, e = [0, 0, 0], ev = [0, 0, 0], g = [0, 0, 0], track = [];
+  let maxAir = 0, maxAt = path[0].p, maxDev = 0;
+  path.forEach((q, i) => {
+    const U = air.U[i], sig = air.S[i], rel = [U[0] - q.v[0], U[1] - q.v[1], U[2] - q.v[2]], a = Math.hypot(...rel);
+    if (a > maxAir) { maxAir = a; maxAt = q.p; }
+    const tau = LG / Math.max(a, 1);
+    for (let k = 0; k < 3; k++) {
+      g[k] += -g[k] / tau * dt + sig * Math.sqrt(2 * dt / tau) * randn(r);
+      ev[k] += (RHO * D.cda * Math.max(a, 1) * g[k] / D.m - 2 * ZETA * om * ev[k] - om * om * e[k]) * dt;
+      e[k] += ev[k] * dt;
+    }
+    maxDev = Math.max(maxDev, Math.hypot(...e));
+    track.push(q.p.map((x, k) => x + e[k]));
+  });
+  return {track, maxAir, maxAt, miss: Math.hypot(e[0], e[1]), maxDev, tooFast: maxAir > D.vmax,
+          tilt: Math.atan(Math.tan(D.tilt * DEG) * (maxAir / D.vmax) ** 2) / DEG};
+}
+
+function judge(D, runs, pad, up) {
+  const tol = (pad - D.size) / 2, ok = runs.filter(r => !r.tooFast && (up || r.miss <= tol)).length;
+  return {tol, ok, frac: ok / runs.length, tooFast: runs[0].tooFast};
+}
+
 // ---------- scene ----------
-let renderer, scene, camera, controls, vehGroup, sliceV, sliceH, points, pPos, pCol, pAge, occ;
-const NP = 2500;
-// simulation (x along vehicle, y to its left, z up) -> three.js (x, z, -y)
-const T = (x, y, z) => new THREE.Vector3(x, z, -y);
+let renderer, scene, camera, controls, vehGroup, padMat, sliceV, sliceH, points, pPos, pCol, pAge, occ, zone, zoneMat, lines, dashes = [];
+const NP = 1800;
+const T = (x, y, z) => new THREE.Vector3(x, z, -y);   // simulation (x along vehicle, y to its left, z up) -> three.js
 
 function buildScene() {
   const el = $('viewer');
@@ -258,36 +312,37 @@ function buildScene() {
   el.prepend(renderer.domElement);
   scene = new THREE.Scene();
   scene.background = new THREE.Color(0x06192d);
-  scene.fog = new THREE.Fog(0x06192d, 40, 90);
+  scene.fog = new THREE.Fog(0x06192d, 45, 95);
   camera = new THREE.PerspectiveCamera(40, 1, 0.1, 300);
   controls = new THREE.OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   scene.add(new THREE.HemisphereLight(0xcfe8ff, 0x0a2540, 0.9));
   const sun = new THREE.DirectionalLight(0xffffff, 0.8); sun.position.set(-10, 20, 12); scene.add(sun);
-  const road = new THREE.Mesh(new THREE.PlaneGeometry(200, 60), new THREE.MeshStandardMaterial({color: 0x10263f, roughness: 1}));
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(220, 60), new THREE.MeshStandardMaterial({color: 0x10263f, roughness: 1}));
   road.rotation.x = -Math.PI / 2; road.position.set(20, 0, 0); scene.add(road);
-  for (let x = -20; x < 60; x += 6) {
-    const d = new THREE.Mesh(new THREE.PlaneGeometry(3, 0.15), new THREE.MeshBasicMaterial({color: 0x35587d}));
-    d.rotation.x = -Math.PI / 2; d.position.set(x, 0.01, 3.2); scene.add(d);
+  const dm = new THREE.MeshBasicMaterial({color: 0x3d6690});
+  for (let x = -30; x < 70; x += 6) for (const zz of [3.4, -3.4]) {
+    const d = new THREE.Mesh(new THREE.PlaneGeometry(3, 0.15), dm); d.rotation.x = -Math.PI / 2; d.position.set(x, 0.01, zz); scene.add(d); dashes.push(d);
   }
   const mk = () => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false})); scene.add(m); return m; };
   sliceV = mk(); sliceH = mk();
+  zoneMat = new THREE.MeshPhongMaterial({color: 0x6ee7a8, emissive: 0x0d3b26, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false, shininess: 40});
+  zone = new THREE.MarchingCubes(32, zoneMat, false, false);
+  zone.isolation = 1.0; scene.add(zone);
   const geo = new THREE.BufferGeometry();
   pPos = new Float32Array(NP * 3); pCol = new Float32Array(NP * 3); pAge = new Float32Array(NP);
-  geo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
-  geo.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
-  points = new THREE.Points(geo, new THREE.PointsMaterial({size: 0.09, vertexColors: true, transparent: true, opacity: 0.9}));
+  geo.setAttribute('position', new THREE.BufferAttribute(pPos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
+  points = new THREE.Points(geo, new THREE.PointsMaterial({size: 0.08, vertexColors: true, transparent: true, opacity: 0.9}));
   scene.add(points);
   new ResizeObserver(resize).observe(el); resize();
   setVehicle();
   renderer.setAnimationLoop(frame);
 }
+function resize() { const el = $('viewer'), w = el.clientWidth, h = el.clientHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
 
-function resize() {
-  const el = $('viewer'), w = el.clientWidth, h = el.clientHeight;
-  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
-}
-
+function homeCamera() { const d = V[state.veh].dock;
+  camera.position.copy(T(d.x + 13, -12, d.z + 7)); controls.target.copy(T(d.x + 0.5, 0, d.z)); controls.update(); }
 function setVehicle() {
   const v = V[state.veh];
   clearFlight();
@@ -298,274 +353,308 @@ function setVehicle() {
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(v.mesh.f); g.computeVertexNormals();
   vehGroup.add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({color: 0xdfe8f2, roughness: 0.6, metalness: 0.1})));
   const d = v.dock;
-  padMat = new THREE.MeshBasicMaterial({color: 0xff5c8a});
+  padMat = new THREE.MeshBasicMaterial({color: 0xffffff});
   const pad = new THREE.Mesh(new THREE.BoxGeometry(d.length, 0.04, d.width), padMat);
   pad.position.copy(T(d.x, d.y, d.z + 0.03)); vehGroup.add(pad);
   scene.add(vehGroup);
-  const o = v.occ, raw = atob(o.bits); occ = {o, bits: Uint8Array.from(raw, c => c.charCodeAt(0))};
-  const c = T(d.x + 2, 0, d.z);
-  camera.position.copy(T(d.x - 9, -12, d.z + 7)); controls.target.copy(c); controls.update();
+  occ = {o: v.occ, bits: Uint8Array.from(atob(v.occ.bits), c => c.charCodeAt(0))};
+  homeCamera();
 }
-
-function inside(v, x, y, z) {   // dock-relative point inside the vehicle? (0.5 m occupancy grid)
+function inside(x, y, z) {
   const o = occ.o, i = Math.round((x - o.x0) / o.h), j = Math.round((y - o.y0) / o.h), k = Math.round((z - o.z0) / o.h);
   if (i < 0 || j < 0 || k < 0 || i >= o.n[0] || j >= o.n[1] || k >= o.n[2]) return false;
-  const n = (i * o.n[1] + j) * o.n[2] + k;
-  return (occ.bits[n >> 3] >> (7 - (n & 7))) & 1;
+  const n = (i * o.n[1] + j) * o.n[2] + k; return (occ.bits[n >> 3] >> (7 - (n & 7))) & 1;
 }
 
 // ---------- colours ----------
-const STOPS = [[0, [10, 37, 64]], [0.35, [40, 110, 170]], [0.6, [143, 211, 255]], [0.8, [255, 255, 255]], [1, [255, 92, 138]]];
+const STOPS = [[0, [20, 70, 120]], [0.35, [60, 140, 205]], [0.6, [143, 211, 255]], [0.8, [255, 255, 255]], [1, [255, 92, 138]]];
 const DIV = [[0, [80, 150, 255]], [0.5, [235, 242, 250]], [1, [255, 92, 138]]];
 function cmap(t, s = STOPS) { t = Math.max(0, Math.min(1, t));
-  for (let i = 1; i < s.length; i++) if (t <= s[i][0]) { const [a, ca] = s[i - 1], [b, cb] = s[i], f = (t - a) / (b - a);
-    return ca.map((c, k) => c + f * (cb[k] - c)); } return s[s.length - 1][1]; }
+  for (let i = 1; i < s.length; i++) if (t <= s[i][0]) { const [a, ca] = s[i - 1], [b, cb] = s[i], f = (t - a) / (b - a); return ca.map((c, k) => c + f * (cb[k] - c)); }
+  return s[s.length - 1][1]; }
+const gustTop = F => Math.max(1, F.air * 0.12);
 function scaleFor(F) {
-  if (state.q === 'gust') return {get: n => F.gust[n], lo: 0, hi: Math.max(1, F.air * 0.12), unit: 'gusts, m/s', s: STOPS};
+  if (state.q === 'gust') return {get: n => F.gust[n], lo: 0, hi: gustTop(F), unit: 'gust strength, m/s', s: STOPS};
   if (state.q === 'speed') return {get: n => Math.hypot(F.u[3 * n], F.u[3 * n + 1], F.u[3 * n + 2]), lo: 0, hi: F.air * 1.15, unit: 'wind speed, m/s', s: STOPS};
   const m = F.air * 0.25; return {get: n => F.u[3 * n + 2], lo: -m, hi: m, unit: 'up (+) / down (−), m/s', s: DIV};
 }
-
 function texture(w, h, fn) {
   const data = new Uint8Array(w * h * 4);
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const c = fn(i, j), o = 4 * (j * w + i);
-    data[o] = c[0]; data[o + 1] = c[1]; data[o + 2] = c[2]; data[o + 3] = c[3] ?? 255; }
-  const t = new THREE.DataTexture(data, w, h, THREE.RGBAFormat); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const c = fn(i, j), o = 4 * (j * w + i); data[o] = c[0]; data[o + 1] = c[1]; data[o + 2] = c[2]; data[o + 3] = 255; }
+  const t = new THREE.DataTexture(data, w, h, THREE.RGBAFormat); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
 
-function drawField() {
-  const F = field, S = scaleFor(F), d = F.v.dock, col = n => { const t = (S.get(n) - S.lo) / (S.hi - S.lo); return cmap(t, S.s); };
-  // vertical slice at the dock's centre line (y = 0)
-  const j0 = Math.round((0 - F.g.ys[0]) / H);
-  sliceV.material.map?.dispose();
-  sliceV.material.map = texture(F.nx, F.nz, (i, k) => col((i * F.ny + j0) * F.nz + k));
-  const wx = (F.nx - 1) * H, wz = (F.nz - 1) * H;
-  sliceV.scale.set(wx, wz, 1); sliceV.rotation.set(0, 0, 0);
-  sliceV.position.copy(T(d.x + F.g.xs[0] + wx / 2, d.y, d.z + F.g.zs[0] + wz / 2));
-  sliceV.material.needsUpdate = true; sliceV.visible = state.sv;
-  // horizontal slice at the chosen height above the dock
-  const k0 = Math.max(0, Math.min(F.nz - 1, Math.round((state.hgt - F.g.zs[0]) / H)));
-  sliceH.material.map?.dispose();
-  sliceH.material.map = texture(F.nx, F.ny, (i, j) => col((i * F.ny + j) * F.nz + k0));
-  const wy = (F.ny - 1) * H;
+// ---------- drawing the field ----------
+function refreshScene() { drawZone(); drawLines(); drawSlices(); drawLegend(); for (let i = 0; i < NP; i++) respawn(i, true); }
+
+function drawZone() {                            // no-fly zone: unsafe where airspeed > top speed or gust drift > 15 cm
+  const F = field, D = DRONES[state.drn], d = F.v.dock, N = zone.size, s = [0, 0, 0, 0];
+  const x0 = F.g.xs[0], x1 = F.g.xs[F.nx - 1], y0 = F.g.ys[0], y1 = F.g.ys[F.ny - 1], z0 = F.g.zs[0], z1 = F.g.zs[F.nz - 1];
+  zone.reset();
+  let safe = 0, total = 0;
+  for (let k = 0; k < N; k++) for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const x = x0 + (x1 - x0) * i / (N - 1), z = z0 + (z1 - z0) * j / (N - 1), y = y1 - (y1 - y0) * k / (N - 1);
+    let m = 0, ok = false;
+    if (sample(F, x, y, z, s) && !inside(x, y, z)) { const a = Math.hypot(s[0], s[1], s[2]); m = Math.max(a / D.vmax, drift(D, a, s[3]) / DRIFT_MAX); ok = true; }
+    zone.field[i + N * j + N * N * k] = ok ? Math.max(0, 2 - m) : 0;   // inside the surface: m < 1, safe to hover
+    if (ok && j > 0 && i > 0 && i < N - 1 && k > 0 && k < N - 1) { total++; if (m < 1) safe++; }
+  }
+  zone.position.copy(T(d.x + (x0 + x1) / 2, d.y + (y0 + y1) / 2, d.z + (z0 + z1) / 2));
+  zone.scale.set((x1 - x0) / 2, (z1 - z0) / 2, (y1 - y0) / 2);
+  zone.visible = state.sz;
+  const pct = Math.round(100 * safe / Math.max(1, total));
+  $('zonekey').textContent = pct ? `Where the ${D.name} can hover: ${pct}% of the air shown` : `Nowhere here can the ${D.name} hover`;
+}
+
+function drawLines() {                           // streamlines from rakes through the dock and to either side
+  if (lines) { scene.remove(lines); lines.geometry.dispose(); }
+  const F = field, d = F.v.dock, s = [0, 0, 0, 0], pos = [], col = [], top = gustTop(F);
+  const seeds = [];
+  for (const y of [-1.5, -0.6, 0, 0.6, 1.5]) for (let z = Math.max(F.g.zs[0], 0.1); z <= 3.2; z += 0.3) seeds.push([F.g.xs[0] + 0.01, y, z]);
+  for (const sd of seeds) {
+    let [x, y, z] = sd, prev = null;
+    for (let n = 0; n < 260; n++) {
+      if (!sample(F, x, y, z, s) || inside(x, y, z)) break;
+      const sp = Math.hypot(s[0], s[1], s[2]) || 1, c = cmap(s[3] / top);
+      const cur = [d.x + x, d.z + z, -(d.y + y)];
+      if (prev) { pos.push(...prev.p, ...cur); col.push(...prev.c, ...c.map(v => v / 255)); }
+      prev = {p: cur, c: c.map(v => v / 255)};
+      const h = 0.18 / sp, mx = x + s[0] * h, my = y + s[1] * h, mz = z + s[2] * h;     // RK2
+      if (!sample(F, mx, my, mz, s)) break;
+      const sp2 = Math.hypot(s[0], s[1], s[2]) || 1, h2 = 0.36 / sp2;
+      x += s[0] * h2; y += s[1] * h2; z += s[2] * h2;
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  lines = new THREE.LineSegments(g, new THREE.LineBasicMaterial({vertexColors: true, transparent: true, opacity: 0.85}));
+  lines.visible = state.sl; scene.add(lines);
+}
+
+function drawSlices() {
+  const F = field, S = scaleFor(F), d = F.v.dock, col = n => cmap((S.get(n) - S.lo) / (S.hi - S.lo), S.s);
+  const j0 = Math.round((0 - F.g.ys[0]) / H), wx = (F.nx - 1) * H, wz = (F.nz - 1) * H, wy = (F.ny - 1) * H;
+  sliceV.material.map?.dispose(); sliceV.material.map = texture(F.nx, F.nz, (i, k) => col((i * F.ny + j0) * F.nz + k));
+  sliceV.scale.set(wx, wz, 1); sliceV.position.copy(T(d.x + F.g.xs[0] + wx / 2, d.y, d.z + F.g.zs[0] + wz / 2));
+  const k0 = Math.max(0, Math.min(F.nz - 1, Math.round((1 - F.g.zs[0]) / H)));
+  sliceH.material.map?.dispose(); sliceH.material.map = texture(F.nx, F.ny, (i, j) => col((i * F.ny + j) * F.nz + k0));
   sliceH.scale.set(wx, wy, 1); sliceH.rotation.set(-Math.PI / 2, 0, 0);
   sliceH.position.copy(T(d.x + F.g.xs[0] + wx / 2, d.y + F.g.ys[0] + wy / 2, d.z + F.g.zs[k0]));
-  sliceH.material.needsUpdate = true; sliceH.visible = state.sh;
-  // legend
+  for (const m of [sliceV, sliceH]) { m.material.needsUpdate = true; m.visible = state.ss; }
+}
+
+function drawLegend() {
+  const F = field, S = state.ss ? scaleFor(F) : {lo: 0, hi: gustTop(F), unit: 'gust strength, m/s', s: STOPS};
   const r = $('ramp').getContext('2d');
-  for (let x = 0; x < 140; x++) { const c = cmap(x / 139, S.s); r.fillStyle = `rgb(${c.map(Math.round)})`; r.fillRect(x, 0, 1, 10); }
-  $('lo').textContent = S.lo.toFixed(S.lo ? 1 : 0); $('hi').textContent = S.hi.toFixed(1); $('qty').textContent = S.unit;
-  for (let i = 0; i < NP; i++) respawn(i, true);
+  for (let x = 0; x < 120; x++) { const c = cmap(x / 119, S.s); r.fillStyle = `rgb(${c.map(Math.round)})`; r.fillRect(x, 0, 1, 10); }
+  $('lo').textContent = S.lo.toFixed(S.lo ? 1 : 0); $('hi').textContent = S.hi.toFixed(1);
+  $('qty').textContent = (state.ss ? 'Slices and lines: ' : 'Streamlines: ') + S.unit;
 }
 
 function readouts() {
-  const F = field; let n = 0, ux = 0, uy = 0, uz = 0, gs = 0; const s = [0, 0, 0, 0];
+  const D = DRONES[state.drn], s = [0, 0, 0, 0];
+  let n = 0, a = 0, g = 0;
   for (let x = -0.6; x <= 0.6; x += 0.3) for (let y = -0.6; y <= 0.6; y += 0.3) for (let z = 0.3; z <= 1.5; z += 0.3)
-    if (sample(F, x, y, z, s)) { ux += s[0]; uy += s[1]; uz += s[2]; gs += s[3]; n++; }
-  if (!n) return;
-  ux /= n; uy /= n; uz /= n; gs /= n;
-  $('gust').textContent = gs.toFixed(1);
-  $('fgust').classList.toggle('alert', gs > 3);
-  $('mean').textContent = Math.hypot(ux, uy, uz).toFixed(1);
-  const from = Math.atan2(uy, ux) / DEG;        // air moving +x = coming from ahead
-  $('dir').textContent = Math.abs(from) < 1 ? 'ahead' : `${Math.abs(from).toFixed(0)}° ${from > 0 ? 'right' : 'left'}`;
-  $('ms').textContent = `${F.ms.toFixed(0)} ms`;
-  $('ms').title = `${F.P} points`;
+    if (sample(field, x, y, z, s)) { a += Math.hypot(s[0], s[1], s[2]); g += s[3]; n++; }
+  if (!n) return; a /= n; g /= n;
+  const b = $('banner'); b.style.display = 'block';
+  b.textContent = `Over the dock: ${a.toFixed(1)} m/s steady wind, ${g.toFixed(1)} m/s gusts. ` +
+    (a > D.vmax ? `Too fast for the ${D.name} to hover there (top speed ${D.vmax} m/s).` : `The ${D.name} can hover there.`);
 }
 
 // ---------- particles ----------
 const tmp = [0, 0, 0, 0];
-function respawn(i, anywhere) {
-  const F = field, d = F.v.dock;
-  const x = F.g.xs[0] + Math.random() * (F.nx - 1) * H * (anywhere ? 1 : 0.25);
-  const y = F.g.ys[0] + Math.random() * (F.ny - 1) * H, z = F.g.zs[0] + Math.random() * (F.nz - 1) * H;
-  pPos[3 * i] = x; pPos[3 * i + 1] = y; pPos[3 * i + 2] = z; pAge[i] = Math.random() * 4;
+function respawn(i, anywhere) { const F = field;
+  pPos[3 * i] = F.g.xs[0] + Math.random() * (F.nx - 1) * H * (anywhere ? 1 : 0.25);
+  pPos[3 * i + 1] = F.g.ys[0] + Math.random() * (F.ny - 1) * H; pPos[3 * i + 2] = F.g.zs[0] + Math.random() * (F.nz - 1) * H; pAge[i] = Math.random() * 4; }
+
+// ---------- flights ----------
+let flight = null, droneObj = null, trail = null;
+function clearFlight() {
+  flight = null; if (droneObj) scene.remove(droneObj); if (trail) scene.remove(trail); droneObj = trail = null;
+  if (padMat) padMat.color.set(0xffffff);
+  const v = $('verdict'); if (v) { v.textContent = 'Press Land to fly the approach through the predicted airflow.'; v.className = 'verdict'; }
+  for (const id of ['rair', 'rtilt', 'rmiss', 'rok']) { const e = $(id); if (e) e.textContent = '–'; }
 }
+const cm = x => (x < 0.1 ? (x * 100).toFixed(1) : (x * 100).toFixed(0)) + ' cm';
+
+async function mission(up) {
+  if (!field) return;
+  const c = cond(), D = DRONES[state.drn], pad = c.v.dock.length, path = nominal(state.app, state.vapp, up);
+  const air = await pathAir(c, path);
+  const runs = Array.from({length: 40}, (_, i) => fly(D, path, air, 1234 + 7919 * i)), r0 = runs[0], J = judge(D, runs, pad, up);
+  const spread = runs.map(r => up ? r.maxDev : r.miss).sort((a, b) => a - b), typ = spread[20], p90 = spread[36];
+  $('rair').textContent = `${r0.maxAir.toFixed(1)} / ${D.vmax}`;
+  $('rtilt').textContent = r0.tooFast ? `over ${D.tilt}°` : `${r0.tilt.toFixed(0)}° of ${D.tilt}°`;
+  $('rmissl').textContent = up ? 'typical largest drift while climbing away' : 'typical miss at touchdown';
+  $('rmiss').textContent = r0.tooFast ? '–' : cm(typ);
+  $('rok').textContent = up ? (r0.tooFast ? '–' : cm(p90)) : `${J.ok} / 40`;
+  $('rokl').textContent = up ? 'drift that 9 in 10 take-offs stay within' : 'of 40 simulated landings on the pad';
+  let msg, good;
+  if (r0.tooFast) {
+    const at = r0.maxAt, where = Math.hypot(at[0], at[1]) < 1 && at[2] < 1.2 ? 'just above the pad' : `${at[0] >= 0 ? 'behind' : 'ahead of'} the dock`;
+    msg = `The ${D.name} can't keep pace: this path needs ${r0.maxAir.toFixed(1)} m/s of airspeed ${where}, above its ${D.vmax} m/s top speed (${D.mode}). It needs a more sheltered approach, or a slower vehicle.`; good = false;
+  } else if (J.tol <= 0) {
+    msg = `The ${D.name} (${Math.round(D.size * 100)} cm across) is larger than this ${Math.round(pad * 100)} cm pad. It can fly this approach but can't land on it.`; good = false;
+  } else if (up) {
+    good = p90 < 0.5; msg = `Take-off works: the ${D.name} stays within ${cm(p90)} of its path in 9 of 10 flights.`;
+  } else {
+    good = J.frac >= 0.9;
+    msg = good ? `Lands on the pad in ${J.ok} of 40 flights; gusts move it ${cm(typ)} on a typical landing, against ${Math.round(J.tol * 100)} cm of room.`
+               : `Too gusty for reliable docking: on the pad in only ${J.ok} of 40 flights (room for ${Math.round(J.tol * 100)} cm; typical drift ${cm(typ)}).`;
+  }
+  const v = $('verdict'); v.textContent = msg; v.className = 'verdict ' + (good ? 'good' : 'bad');
+  padMat.color.set(good ? 0x6ee7a8 : 0xff5c8a);
+  flight = {track: r0.track, i: 0, t: 0, D, fail: r0.tooFast};
+  showDrone(D);
+  if (reduce.matches) flight.i = flight.track.length - 1;
+}
+
+function showDrone(D) {
+  if (droneObj) scene.remove(droneObj);
+  droneObj = new THREE.Group();
+  const s = D.size, mat = new THREE.MeshStandardMaterial({color: 0x2a2f37, roughness: 0.5});
+  droneObj.add(new THREE.Mesh(new THREE.BoxGeometry(s * 0.35, s * 0.12, s * 0.22), mat));
+  for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(s * 0.5, s * 0.03, s * 0.04), mat);
+    arm.position.set(a * s * 0.18, 0, b * s * 0.18); arm.rotation.y = a * b > 0 ? -Math.PI / 4 : Math.PI / 4; droneObj.add(arm);
+    const rot = new THREE.Mesh(new THREE.CylinderGeometry(s * 0.17, s * 0.17, 0.005, 24), new THREE.MeshBasicMaterial({color: 0x8fd3ff, transparent: true, opacity: 0.5}));
+    rot.position.set(a * s * 0.35, s * 0.07, b * s * 0.35); droneObj.add(rot);
+  }
+  const ring = new THREE.Mesh(new THREE.RingGeometry(s * 0.7 + 0.12, s * 0.7 + 0.18, 40), new THREE.MeshBasicMaterial({color: 0xffffff, side: THREE.DoubleSide}));
+  ring.rotation.x = -Math.PI / 2; droneObj.add(ring);
+  scene.add(droneObj);
+  if (trail) scene.remove(trail);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(flight.track.length * 3), 3)); g.setDrawRange(0, 0);
+  trail = new THREE.Line(g, new THREE.LineBasicMaterial({color: 0xffffff})); scene.add(trail);
+}
+
+const want = new THREE.Vector3(), look = new THREE.Vector3();
+function stepFlight(dt) {
+  if (!flight || !droneObj) return;
+  const d = field.v.dock, tr = flight.track, last = tr.length - 1;
+  if (!reduce.matches && flight.i < last) { flight.t += dt; flight.i = Math.min(last, Math.floor(flight.t / 0.02)); }
+  const q = tr[flight.i];
+  // a drone that can't keep pace is shown being swept back once it meets air faster than its top speed
+  let sweep = 0; if (flight.fail) sweep = Math.max(0, flight.t - 1.2) ** 2 * 2.5;
+  droneObj.position.copy(T(d.x + q[0] + sweep, d.y + q[1], d.z + q[2] + flight.D.size * 0.06));
+  const pos = trail.geometry.attributes.position.array;
+  for (let i = 0; i <= flight.i; i++) { const p = tr[i]; pos[3 * i] = d.x + p[0]; pos[3 * i + 1] = d.z + p[2]; pos[3 * i + 2] = -(d.y + p[1]); }
+  trail.geometry.setDrawRange(0, flight.i + 1); trail.geometry.attributes.position.needsUpdate = true;
+  if (state.fc && flight.i < last && !reduce.matches) {          // follow from behind and above
+    look.copy(droneObj.position); want.copy(look).add(new THREE.Vector3(4.5, 2.2, 3.0));
+    controls.target.lerp(look, 0.08); camera.position.lerp(want, 0.04);
+  }
+}
+
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   controls.update();
-  const show = state.sp && field && !reduce.matches;
+  if (!reduce.matches && field) for (const m of dashes) { m.position.x -= field.speed * dt * 0.3; if (m.position.x < -30) m.position.x += 102; }
+  const move = state.sp && field && !reduce.matches;
   points.visible = !!(state.sp && field);
-  if (field) {
-    const F = field, d = F.v.dock, S = scaleFor(F), geo = points.geometry, pos = geo.attributes.position.array;
+  if (field && state.sp) {
+    const F = field, d = F.v.dock, top = gustTop(F), pos = points.geometry.attributes.position.array;
     for (let i = 0; i < NP; i++) {
       let x = pPos[3 * i], y = pPos[3 * i + 1], z = pPos[3 * i + 2];
       const ok = sample(F, x, y, z, tmp);
-      if (show) {
+      if (move) {
         if (ok) { x += tmp[0] * dt * 0.1; y += tmp[1] * dt * 0.1; z += tmp[2] * dt * 0.1; }
-        else { x += Math.cos(F.yaw * DEG) * F.air * dt * 0.1; y += Math.sin(F.yaw * DEG) * F.air * dt * 0.1; }
         pAge[i] -= dt;
-        if (pAge[i] < 0 || x > F.g.xs[F.nx - 1] || y > F.g.ys[F.ny - 1] || y < F.g.ys[0] || z < F.g.zs[0] || z > F.g.zs[F.nz - 1] || inside(F.v, x, y, z)) { respawn(i, false); continue; }
+        if (!ok || pAge[i] < 0 || inside(x, y, z)) { respawn(i, false); continue; }
         pPos[3 * i] = x; pPos[3 * i + 1] = y; pPos[3 * i + 2] = z;
       }
       pos[3 * i] = d.x + x; pos[3 * i + 1] = d.z + z; pos[3 * i + 2] = -(d.y + y);
-      const c = cmap(ok ? Math.min(1, 0.45 + 0.55 * tmp[3] / Math.max(1, F.air * 0.12)) : 0.45);
+      const c = cmap(ok ? 0.45 + 0.55 * Math.min(1, tmp[3] / top) : 0.45);
       pCol[3 * i] = c[0] / 255; pCol[3 * i + 1] = c[1] / 255; pCol[3 * i + 2] = c[2] / 255;
     }
-    geo.attributes.position.needsUpdate = true; geo.attributes.color.needsUpdate = true;
+    points.geometry.attributes.position.needsUpdate = true; points.geometry.attributes.color.needsUpdate = true;
   }
   stepFlight(dt);
   renderer.render(scene, camera);
 }
 
-
-// ---------- drones ----------
-// Published figures (DJI spec pages); the Avata 2 tilt limit and every control bandwidth are estimates.
-const DRONES = [
-  {name: 'Avata 2', full: 'DJI Avata 2', m: 0.377, vmax: 16, tilt: 35, est: true, size: 0.21, w: 4.0, mode: 'Sport mode'},
-  {name: 'Mavic 3', full: 'DJI Mavic 3 Classic', m: 0.895, vmax: 21, tilt: 35, size: 0.38, w: 3.0, mode: 'S mode'},
-  {name: 'Matrice 350', full: 'DJI Matrice 350 RTK', m: 6.47, vmax: 23, tilt: 30, size: 0.81, w: 2.0, mode: 'no payload'},
-];
-const RHO = 1.225, G = 9.81, LG = 1.5, ZETA = 0.7, RUNS = 40;
-for (const d of DRONES) d.cda = 2 * d.m * G * Math.tan(d.tilt * DEG) / (RHO * d.vmax ** 2);
-
-function randn(r) { let u = 0, v = 0; while (!u) u = r(); v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
-function rng(seed) { return () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296; }
-
-function waypoints(kind) {          // dock-relative: start of the approach, a point 0.8 m above the pad, then the pad
-  // From behind: low, 5 m back, where the wake shelters a bed dock (a roof dock has no such shelter)
-  const S = kind === 'above' ? [0, 0, 4] : kind === 'side' ? [0, -5, 1.2] : [5, 0, 0.6];
-  return [S, [0, 0, 0.8], [0, 0, 0.05]];
-}
-
-// Nominal path at the chosen approach speed (last 0.8 m straight down at 0.5 m/s), reversed for take-off.
-function nominal(kind, vapp, up, dt) {
-  const W = waypoints(kind), pts = [];
-  const leg = (a, b, v) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), n = Math.max(1, Math.round(L / v / dt));
-    for (let i = 0; i < n; i++) { const t = i / n; pts.push({p: a.map((x, k) => x + t * (b[k] - x)), v: a.map((x, k) => (b[k] - x) / (n * dt))}); } };
-  leg(W[0], W[1], vapp); leg(W[1], W[2], 0.5); pts.push({p: W[2], v: [0, 0, 0]});
-  if (up) { pts.reverse(); for (const q of pts) q.v = q.v.map(x => -x); }
-  return pts;
-}
-
-// One flight: the drone tracks the path; gusts (an Ornstein-Uhlenbeck process with the model's local gust strength)
-// push it off through drag; a second-order position loop pulls it back.
-function fly(F, D, kind, vapp, up, seed) {
-  const dt = 0.02, path = nominal(kind, vapp, up, dt), r = rng(seed), om = D.w;
-  const e = [0, 0, 0], ev = [0, 0, 0], g = [0, 0, 0], s = [0, 0, 0, 0], out = [];
-  let maxAir = 0, maxAirAt = null, maxDev = 0;
-  for (const q of path) {
-    const ok = sample(F, ...q.p, s);
-    const U = ok ? [s[0], s[1], s[2]] : [Math.cos(F.yaw * DEG) * F.air, Math.sin(F.yaw * DEG) * F.air, 0];
-    const sig = ok ? s[3] : state.ti / 100 * F.air;
-    const rel = [U[0] - q.v[0], U[1] - q.v[1], U[2] - q.v[2]], a = Math.hypot(...rel);
-    if (a > maxAir) { maxAir = a; maxAirAt = q.p; }
-    const tau = LG / Math.max(a, 1);
-    for (let k = 0; k < 3; k++) {
-      g[k] += -g[k] / tau * dt + sig * Math.sqrt(2 * dt / tau) * randn(r);
-      const acc = RHO * D.cda * Math.max(a, 1) * g[k] / D.m;          // linearised drag of the gust
-      ev[k] += (acc - 2 * ZETA * om * ev[k] - om * om * e[k]) * dt;
-      e[k] += ev[k] * dt;
-    }
-    maxDev = Math.max(maxDev, Math.hypot(...e));
-    out.push({p: q.p.map((x, k) => x + e[k]), sig});
+// ---------- feasibility map ----------
+const SP = Array.from({length: 9}, (_, i) => 10 + 2.5 * i), CW = Array.from({length: 7}, (_, i) => 2.5 * i);
+let mapCells = [], mapToken = 0, mapTimer = 0;
+function scheduleMap() { clearTimeout(mapTimer); mapTimer = setTimeout(buildMap, 250); }
+async function buildMap() {
+  const token = ++mapToken, D = DRONES[state.drn], pad = V[state.veh].dock.length, path = nominal(state.app, state.vapp, false);
+  mapCells = SP.map(() => CW.map(() => null)); drawMap();
+  $('maph').textContent = `Where the ${D.name} can dock on the ${V[state.veh].label.toLowerCase()}`;
+  if (pad <= D.size) { $('mapnote').textContent = `The ${D.name} is ${Math.round(D.size * 100)} cm across, larger than this ${Math.round(pad * 100)} cm pad, so it can't dock here at any speed.`; return; }
+  $('mapnote').textContent = 'Working out each square…';
+  for (let i = 0; i < SP.length; i++) for (let j = 0; j < CW.length; j++) {
+    if (token !== mapToken) return;
+    const c = cond(SP[i], CW[j]), air = await pathAir(c, path);
+    const runs = Array.from({length: 12}, (_, k) => fly(D, path, air, 99 + 7919 * k)), J = judge(D, runs, pad, false);
+    mapCells[i][j] = J.tooFast ? 0 : J.frac >= 0.9 ? 2 : J.frac >= 0.5 ? 1 : 0;
+    drawMap();
   }
-  const tilt = Math.atan(Math.tan(D.tilt * DEG) * (maxAir / D.vmax) ** 2) / DEG;
-  return {out, maxAir, maxAirAt, tilt, miss: Math.hypot(e[0], e[1]), maxDev, tooFast: maxAir > D.vmax};
+  if (token === mapToken) $('mapnote').textContent = 'Each square: 12 simulated landings on the approach chosen above. Tap a square to try it.';
 }
-
-const cm = x => (x < 0.1 ? (x * 100).toFixed(1) : (x * 100).toFixed(0)) + ' cm';
-function mission(up) {
-  if (!field) return;
-  const F = field, D = DRONES[state.drn], pad = F.v.dock.length, tol = (pad - D.size) / 2;
-  const runs = Array.from({length: RUNS}, (_, i) => fly(F, D, state.app, state.vapp, up, 1234 + 7919 * i));
-  const r0 = runs[0], misses = runs.map(r => up ? r.maxDev : r.miss).sort((a, b) => a - b);
-  const typ = misses[Math.floor(misses.length / 2)], p90 = misses[Math.floor(0.9 * misses.length)];
-  const good = up ? runs.filter(r => !r.tooFast).length : runs.filter(r => !r.tooFast && r.miss <= tol).length;
-  $('rair').textContent = `${r0.maxAir.toFixed(1)} / ${D.vmax}`;
-  $('rtilt').textContent = r0.tooFast ? `over ${D.tilt}°` : `${r0.tilt.toFixed(0)}° of ${D.tilt}°`;
-  $('rmissl').textContent = up ? 'typical largest drift while climbing away' : 'typical miss at touchdown';
-  $('rmiss').textContent = r0.tooFast ? '–' : cm(typ);
-  $('rok').textContent = up ? (r0.tooFast ? '–' : cm(p90)) : `${good} / ${RUNS}`;
-  $('rokl').textContent = up ? 'drift that 9 in 10 take-offs stay within' : `of ${RUNS} simulated landings on the pad`;
-  const v = $('verdict');
-  let msg, cls;
-  if (r0.tooFast) {
-    const at = r0.maxAirAt, where = Math.hypot(at[0], at[1]) < 1 && at[2] < 1.2 ? 'just above the pad' : `${at[0] >= 0 ? 'behind' : 'ahead of'} the dock`;
-    msg = `The ${D.name} can't keep pace: holding this path needs ${r0.maxAir.toFixed(1)} m/s of airspeed ${where}, above its ${D.vmax} m/s top speed (${D.mode}). It needs a more sheltered approach, or a slower vehicle.`; cls = 'bad';
-  } else if (tol <= 0) {
-    msg = `The ${D.name} (${Math.round(D.size * 100)} cm across) is larger than this ${Math.round(pad * 100)} cm pad, so it can't land on it, though it can fly this approach.`; cls = 'bad';
-  } else if (up) {
-    msg = `Take-off works: the ${D.name} stays within ${cm(p90)} of its path in 9 of 10 flights.`; cls = p90 < 0.5 ? 'good' : 'bad';
-  } else {
-    msg = good >= 0.9 * RUNS ? `Lands on the pad in ${good} of ${RUNS} flights; gusts move it ${cm(typ)} on a typical landing, against ${Math.round(tol * 100)} cm of room (gust drift only; positioning error is not modelled).`
-        : `Too gusty for reliable docking: on the pad in only ${good} of ${RUNS} flights (room for ${Math.round(tol * 100)} cm of drift; typical drift ${cm(typ)}).`;
-    cls = good >= 0.9 * RUNS ? 'good' : 'bad';
+const MAPC = ['#a8325a', '#b9852f', '#2f9e6b'];
+function drawMap() {
+  const cv = $('map'), g = cv.getContext('2d'), W = cv.width, Hh = cv.height, L = 44, B = 40, Tm = 8, R = 8;
+  const cw = (W - L - R) / SP.length, ch = (Hh - B - Tm) / CW.length;
+  g.clearRect(0, 0, W, Hh); g.font = '12px Hanken Grotesk, system-ui, sans-serif'; g.fillStyle = '#b9cde3';
+  for (let i = 0; i < SP.length; i++) for (let j = 0; j < CW.length; j++) {
+    const v = mapCells[i]?.[j]; g.fillStyle = v == null ? '#163d66' : MAPC[v];
+    g.fillRect(L + i * cw + 1, Tm + (CW.length - 1 - j) * ch + 1, cw - 2, ch - 2);
   }
-  v.textContent = msg; v.className = 'verdict ' + cls;
-  padMat.color.set(cls === 'good' ? 0x6ee7a8 : 0xff5c8a);
-  flight = {track: r0.out, i: 0, t: 0, D};
-  showDrone(D);
-  if (reduce.matches) flight.i = flight.track.length - 1;
-}
-
-let flight = null, droneObj = null, trail = null, padMat = null;
-function clearFlight() { flight = null; if (droneObj) scene.remove(droneObj); if (trail) scene.remove(trail); droneObj = trail = null;
-  if (padMat) padMat.color.set(0xff5c8a); const v = document.getElementById('verdict'); if (v) { v.textContent = 'Press Land to fly the approach through the predicted airflow.'; v.className = 'verdict'; }
-  for (const id of ['rair', 'rtilt', 'rmiss', 'rok']) { const e = document.getElementById(id); if (e) e.textContent = '–'; } }
-function showDrone(D) {
-  if (droneObj) scene.remove(droneObj);
-  droneObj = new THREE.Group();
-  const s = D.size, mat = new THREE.MeshStandardMaterial({color: 0x23272e, roughness: 0.5});
-  droneObj.add(new THREE.Mesh(new THREE.BoxGeometry(s * 0.35, s * 0.12, s * 0.22), mat));
-  for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(s * 0.5, s * 0.03, s * 0.04), mat);
-    arm.position.set(a * s * 0.18, 0, b * s * 0.18); arm.rotation.y = a * b > 0 ? -Math.PI / 4 : Math.PI / 4; droneObj.add(arm);
-    const rot = new THREE.Mesh(new THREE.CylinderGeometry(s * 0.17, s * 0.17, 0.005, 24), new THREE.MeshBasicMaterial({color: 0x8fd3ff, transparent: true, opacity: 0.45}));
-    rot.position.set(a * s * 0.35, s * 0.07, b * s * 0.35); droneObj.add(rot);
-  }
-  const ring = new THREE.Mesh(new THREE.RingGeometry(s * 0.7 + 0.15, s * 0.7 + 0.22, 40), new THREE.MeshBasicMaterial({color: 0xff5c8a, side: THREE.DoubleSide}));
-  ring.rotation.x = -Math.PI / 2; droneObj.add(ring);          // keeps small drones findable at truck scale
-  scene.add(droneObj);
-  if (trail) scene.remove(trail);
-  const n = flight.track.length, g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setDrawRange(0, 0);
-  trail = new THREE.Line(g, new THREE.LineBasicMaterial({color: 0xff5c8a})); scene.add(trail);
-}
-
-function stepFlight(dt) {
-  if (!flight || !droneObj) return;
-  const d = field.v.dock, tr = flight.track;
-  if (!reduce.matches) { flight.t += dt; flight.i = Math.min(tr.length - 1, Math.floor(flight.t / 0.02)); }
-  const q = tr[flight.i].p;
-  droneObj.position.copy(T(d.x + q[0], d.y + q[1], d.z + q[2] + flight.D.size * 0.06));
-  const pos = trail.geometry.attributes.position.array;
-  for (let i = 0; i <= flight.i; i++) { const p = tr[i].p; pos[3 * i] = d.x + p[0]; pos[3 * i + 1] = d.z + p[2]; pos[3 * i + 2] = -(d.y + p[1]); }
-  trail.geometry.setDrawRange(0, flight.i + 1); trail.geometry.attributes.position.needsUpdate = true;
+  g.fillStyle = '#b9cde3'; g.textAlign = 'center';
+  for (let i = 0; i < SP.length; i += 2) g.fillText(SP[i], L + (i + 0.5) * cw, Hh - B + 16);
+  g.fillText('vehicle speed, m/s', L + (W - L - R) / 2, Hh - 6);
+  g.textAlign = 'right';
+  for (let j = 0; j < CW.length; j += 2) g.fillText(CW[j], L - 8, Tm + (CW.length - 1 - j + 0.5) * ch + 4);
+  g.save(); g.translate(12, Tm + (Hh - B - Tm) / 2); g.rotate(-Math.PI / 2); g.textAlign = 'center'; g.fillText('crosswind, m/s', 0, 0); g.restore();
+  const mx = L + ((state.speed - 10) / 2.5 + 0.5) * cw, my = Tm + (CW.length - 1 - state.wind / 2.5 + 0.5) * ch;
+  g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.beginPath(); g.arc(mx, my, 7, 0, 2 * Math.PI); g.stroke();
 }
 
 // ---------- controls ----------
 function buildUI() {
   $('veh').innerHTML = V.map((v, i) => `<button type="button" data-i="${i}">${v.label}</button>`).join('');
+  $('drn').innerHTML = DRONES.map((d, i) => `<button type="button" data-i="${i}">${d.name}</button>`).join('');
   const sync = () => {
     $('veh').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.i === state.veh)));
-    $('q').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.q === state.q)));
     $('drn').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.i === state.drn)));
-    $('app').value = state.app; $('vapp').value = state.vapp;
-    $('vappv').textContent = `${(+state.vapp).toFixed(2)} m/s`;
-    { const D = DRONES[state.drn]; $('dspec').textContent = `${D.full}: ${D.m < 1 ? Math.round(D.m * 1000) + ' g' : D.m + ' kg'}, ${Math.round(D.size * 100)} cm across, top speed ${D.vmax} m/s (${D.mode}), tilt limit ${D.tilt}°${D.est ? ' (estimated)' : ''}.`; }
-    for (const k of ['speed', 'wind', 'ti', 'hgt']) $(k).value = state[k];
-    for (const k of ['sv', 'sh', 'sp']) $(k).checked = state[k];
-    const {yaw, air} = conditions();
+    $('q').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.q === state.q)));
+    for (const k of ['speed', 'wind', 'ti', 'vapp']) $(k).value = state[k];
+    for (const k of ['sz', 'sl', 'fc', 'sp', 'ss']) $(k).checked = state[k];
+    $('app').value = state.app;
+    const c = cond(), D = DRONES[state.drn];
     $('speedv').textContent = `${(+state.speed).toFixed(1)} m/s · ${Math.round(state.speed * 3.6)} km/h`;
     $('windv').textContent = `${(+state.wind).toFixed(1)} m/s`;
     $('tiv').textContent = `${(+state.ti).toFixed(1)} %`;
-    $('hgtv').textContent = `${(+state.hgt).toFixed(2)} m`;
-    $('yawv').textContent = `Air arrives at ${yaw.toFixed(1)}° to the vehicle, ${air.toFixed(1)} m/s.`;
-    $('warn').style.display = yaw > 26 ? 'block' : 'none';
+    $('vappv').textContent = `${(+state.vapp).toFixed(2)} m/s`;
+    $('yawv').textContent = `Air arrives at ${c.yaw.toFixed(1)}° to the vehicle, ${c.air.toFixed(1)} m/s.`;
+    $('warn').style.display = c.yaw > 26 ? 'block' : 'none';
+    $('dspec').textContent = `${D.full}: ${D.m < 1 ? Math.round(D.m * 1000) + ' g' : D.m + ' kg'}, ${Math.round(D.size * 100)} cm across, top speed ${D.vmax} m/s (${D.mode}), tilt limit ${D.tilt}°${D.est ? ' (estimated)' : ''}.`;
+    if (mapCells.length) drawMap();
   };
-  $('veh').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.veh = +b.dataset.i; setVehicle(); sync(); schedule(); });
-  $('q').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.q = b.dataset.q; sync(); if (field) drawField(); });
-  for (const k of ['speed', 'wind', 'ti']) $(k).addEventListener('input', () => { state[k] = +$(k).value; clearFlight(); sync(); schedule(); });
-  $('hgt').addEventListener('input', () => { state.hgt = +$('hgt').value; sync(); if (field) drawField(); });
-  for (const k of ['sv', 'sh', 'sp']) $(k).addEventListener('change', () => { state[k] = $(k).checked; sync(); if (field) drawField(); });
-  $('drn').innerHTML = DRONES.map((d, i) => `<button type="button" data-i="${i}">${d.name}</button>`).join('');
-  $('drn').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.drn = +b.dataset.i; clearFlight(); sync(); });
-  $('app').addEventListener('change', () => { state.app = $('app').value; clearFlight(); sync(); });
-  $('vapp').addEventListener('input', () => { state.vapp = +$('vapp').value; clearFlight(); sync(); });
+  const onField = () => { clearFlight(); sync(); schedule(); };
+  $('veh').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.veh = +b.dataset.i; setVehicle(); onField(); scheduleMap(); });
+  $('drn').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.drn = +b.dataset.i; clearFlight(); sync(); if (field) { drawZone(); readouts(); } scheduleMap(); });
+  for (const k of ['speed', 'wind']) $(k).addEventListener('input', () => { state[k] = +$(k).value; onField(); });
+  $('ti').addEventListener('input', () => { state.ti = +$('ti').value; onField(); scheduleMap(); });
+  $('app').addEventListener('change', () => { state.app = $('app').value; clearFlight(); sync(); scheduleMap(); });
+  $('vapp').addEventListener('input', () => { state.vapp = +$('vapp').value; clearFlight(); sync(); scheduleMap(); });
+  $('q').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.q = b.dataset.q; sync(); if (field) { drawSlices(); drawLegend(); } });
+  for (const k of ['sz', 'sl', 'fc', 'sp', 'ss']) $(k).addEventListener('change', () => {
+    state[k] = $(k).checked; sync();
+    if (!field) return; zone.visible = state.sz; lines.visible = state.sl; sliceV.visible = sliceH.visible = state.ss; drawLegend();
+    if (k === 'fc' && !state.fc) homeCamera();
+  });
   $('land').addEventListener('click', () => mission(false));
   $('takeoff').addEventListener('click', () => mission(true));
+  $('map').addEventListener('click', e => {
+    const cv = $('map'), r = cv.getBoundingClientRect(), x = (e.clientX - r.left) * cv.width / r.width, y = (e.clientY - r.top) * cv.height / r.height;
+    const cw = (cv.width - 52) / SP.length, ch = (cv.height - 48) / CW.length, i = Math.floor((x - 44) / cw), j = CW.length - 1 - Math.floor((y - 8) / ch);
+    if (i < 0 || i >= SP.length || j < 0 || j >= CW.length) return;
+    state.speed = SP[i]; state.wind = CW[j]; onField();
+  });
   window.claude?.hot?.snapshot?.(() => state);
   sync();
 }
