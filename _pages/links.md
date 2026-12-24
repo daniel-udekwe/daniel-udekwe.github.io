@@ -72,3 +72,15 @@ resume_pdf: danielUdekweResume.pdf
 </span>
 </a>
 </div>
+
+### Interactive demos
+
+<div class="link-cards link-cards-two">
+<a class="link-card" href="{{ '/airwake/' | relative_url }}" target="_blank" rel="noopener">
+<i class="fa-solid fa-wind link-card-icon"></i>
+<span class="link-card-text">
+<span class="link-card-title">Drone docking on moving vehicles</span>
+<span class="link-card-desc">Learned airflow model and drone landing simulator, in the browser</span>
+</span>
+</a>
+</div>
