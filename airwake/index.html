@@ -123,7 +123,7 @@ input[type=range]{width:100%;height:22px;accent-color:#4b5563}
     <p>A neural network trained on 300 lattice-Boltzmann simulations predicts the airflow around the vehicle, here in your browser. The vehicle stays still while the road and air move past, as in a wind tunnel. Drag the Dock and Start labels to move them.</p>
     <p><b>Accuracy.</b> The network is 0.03–0.05 of air speed off the simulations; the simulations are 0.15–0.20 off wind-tunnel data and overpredict separation over rounded front edges. The roadside buildings and other traffic are scenery: the airflow is for the vehicle alone on an open road.</p>
     <p><b>Drone model.</b> DJI's published mass, size, top speed and tilt limit (the Avata 2's tilt limit is estimated). Gusts come from the predicted turbulence; an estimated position controller holds the path. Positioning error, downwash and catching up with the vehicle are not modelled. Drones are drawn 1.5 times life size, to scale with each other.</p>
-    <p><b>Models.</b> Trees, shrubs, street lamps, barriers, utility boxes and the apartment front are from <a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a> (CC0), by Rob Tuytel, Rico Cilliers, James Ray Cock, Jenelle van Heerden, Josh Dean and Amal Kumar. Truck: <a href="https://sketchfab.com/3d-models/truck-eda924f23ba04cd5b1e5160abf2320fa" target="_blank" rel="noopener">Truck</a> by ROY (CC BY 4.0). Simplified for the web; details in <a href="models/CREDITS.txt" target="_blank" rel="noopener">CREDITS.txt</a>.</p>
+    <p><b>Models.</b> Trees, shrubs, street lamps, barriers, utility boxes and the apartment front are from <a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a> (CC0), by Rob Tuytel, Rico Cilliers, James Ray Cock, Jenelle van Heerden, Josh Dean and Amal Kumar. Traffic: <a href="https://sketchfab.com/3d-models/truck-eda924f23ba04cd5b1e5160abf2320fa" target="_blank" rel="noopener">Truck</a> by ROY and <a href="https://sketchfab.com/3d-models/generic-toyama-xr-sedan-a161542c38ac44fca3b1c283f6d986bb" target="_blank" rel="noopener">Generic Toyama XR Sedan</a> by mk2design (both CC BY 4.0). Simplified for the web; details in <a href="models/CREDITS.txt" target="_blank" rel="noopener">CREDITS.txt</a>.</p>
     <p id="mver"></p>
   </div>
   <div id="body">
@@ -444,13 +444,13 @@ function buildScenery() {
   }
   // traffic in the neighbouring lanes, each vehicle with its own speed relative to ours
   const paints = [0xf4f5f7, 0xb9bfc7, 0x2a2e35, 0x3b5b8c, 0xa8323e, 0x7c848f, 0xe8e2d4];
-  const types = ['truck', 'van', 'van', 'truck', 'van'];
-  const lanes = [[3.8, -2.5, [-60, -20, 25, 70]], [-3.8, 3, [-75, -35, 12, 55]]];   // wide gaps: the trucks are 14 m long
+  const types = ['truck', 'sedan', 'sedan', 'truck', 'sedan', 'sedan'];
+  const lanes = [[3.8, -2.5, [-62, -30, -8, 22, 50, 78]], [-3.8, 3, [-80, -48, -20, 14, 42, 70]]];   // wide gaps: the trucks are 14 m long
   let n = 0;
   for (const [y, rel, xs] of lanes) for (const x0 of xs) {
     const type = types[n % types.length], paint = paints[(n * 3) % paints.length]; n++;
-    const car = type === 'truck' ? new THREE.Group() : makeCar(type, paint);
-    if (type === 'truck') slots.truck.push(car);
+    const car = new THREE.Group();
+    if (type === 'truck') slots.truck.push(car); else slots.car.push({g: car, paint});
     car.position.copy(T(x0, y, 0)); scene.add(car); scenery.push({obj: car, rel: TRAFFIC_REL});
   }
 }
@@ -459,6 +459,19 @@ const PH = {facade: ['modular_urban_apartments_facade', 1], tree: ['island_tree_
             lamp: ['street_lamp_01', 1.35], box: ['utility_box_01', 1.2], barrier: ['concrete_road_barrier_02', 1.0]};
 function loadModels() {
   const loader = new THREE.GLTFLoader();
+  loader.load('models/toyama_xr_sedan.glb', g => {
+    const m = g.scene; m.rotation.y = -Math.PI / 2;          // the model faces +z; traffic drives towards -x
+    m.traverse(o => { if (!o.isMesh) return; o.castShadow = true; o.receiveShadow = true;
+      const mt = o.material, n = mt.name || '';
+      if (/^Body_Glass$/.test(n)) { o.material = new THREE.MeshStandardMaterial({color: L(0x1c232b), roughness: 0.05, metalness: 0.1, envMapIntensity: 1.6}); }   // solid tinted windows
+      else if (/Glass_(Red|Orange)/.test(n)) { mt.transparent = false; mt.opacity = 1; mt.needsUpdate = true; }                                                   // lamp lenses
+    });
+    for (const s of slots.car) {
+      const c = m.clone(true);
+      c.traverse(o => { if (o.isMesh && /paint/i.test(o.material.name || '')) { o.material = o.material.clone(); o.material.color.copy(L(s.paint)); } });
+      s.g.add(c); s.g.add(contactShadow(4.7, 1.9, 0.45));
+    }
+  }, undefined, e => console.error('sedan', e));
   loader.load('models/flatbed_truck.glb', g => {
     const m = g.scene, k = 0.89; m.scale.setScalar(k); m.rotation.y = -Math.PI / 2; m.position.y = 2.293 * k;
     m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
