@@ -123,7 +123,7 @@ input[type=range]{width:100%;height:22px;accent-color:#4b5563}
     <p>A neural network trained on 300 lattice-Boltzmann simulations predicts the airflow around the vehicle, here in your browser. The vehicle stays still while the road and air move past, as in a wind tunnel. Drag the Dock and Start labels to move them.</p>
     <p><b>Accuracy.</b> The network is 0.03–0.05 of air speed off the simulations; the simulations are 0.15–0.20 off wind-tunnel data and overpredict separation over rounded front edges. The roadside buildings and other traffic are scenery: the airflow is for the vehicle alone on an open road.</p>
     <p><b>Drone model.</b> DJI's published mass, size, top speed and tilt limit (the Avata 2's tilt limit is estimated). Gusts come from the predicted turbulence; an estimated position controller holds the path. Positioning error, downwash and catching up with the vehicle are not modelled. Drones are drawn 1.5 times life size, to scale with each other.</p>
-    <p><b>Models.</b> Trees, shrubs, street lamps, barriers, utility boxes and the apartment front are from <a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a> (CC0), by Rob Tuytel, Rico Cilliers, James Ray Cock, Jenelle van Heerden, Josh Dean and Amal Kumar. Cars: <a href="https://sketchfab.com/3d-models/generic-toyama-xr-sedan-a161542c38ac44fca3b1c283f6d986bb" target="_blank" rel="noopener">Generic Toyama XR Sedan</a> by mk2design (CC BY 4.0) and <a href="https://sketchfab.com/3d-models/1965-pontiac-gto-b70ebfcb415146c7b8442ea2877af7ad" target="_blank" rel="noopener">1965 Pontiac GTO</a> by Ddiaz Design (CC BY-NC-SA 4.0). All simplified for the web and repainted; details in <a href="models/CREDITS.txt" target="_blank" rel="noopener">CREDITS.txt</a>.</p>
+    <p><b>Models.</b> Trees, shrubs, street lamps, barriers, utility boxes and the apartment front are from <a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a> (CC0), by Rob Tuytel, Rico Cilliers, James Ray Cock, Jenelle van Heerden, Josh Dean and Amal Kumar. Simplified for the web; details in <a href="models/CREDITS.txt" target="_blank" rel="noopener">CREDITS.txt</a>.</p>
     <p id="mver"></p>
   </div>
   <div id="body">
@@ -397,6 +397,7 @@ function windowTexture(glass, frame, cols, rows) {
   g.fillStyle = glass; for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) g.fillRect(4 + i * 64 / cols, 6 + j * 64 / rows, 64 / cols - 8, 64 / rows - 12);
   const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t;
 }
+const TRAFFIC_REL = 2.5;   // every other vehicle drifts back at the same speed relative to ours (m/s, before the 0.25 slow-motion)
 const slots = {facade: [], tree: [], small: [], shrub: [], lamp: [], box: [], barrier: [], car: []};
 function buildScenery() {
   const r = rng(7), box = new THREE.BoxGeometry(1, 1, 1);
@@ -448,9 +449,8 @@ function buildScenery() {
   let n = 0;
   for (const [y, rel, xs] of lanes) for (const x0 of xs) {
     const type = types[n % types.length], paint = paints[(n * 3) % paints.length]; n++;
-    const car = type === 'van' || type === 'semi' ? makeCar(type, paint) : new THREE.Group();
-    if (!car.children.length) slots.car.push({g: car, paint, model: n % 2});
-    car.position.copy(T(x0, y, 0)); scene.add(car); scenery.push({obj: car, rel: rel + (r() - 0.5) * 2});
+    const car = makeCar(type, paint);
+    car.position.copy(T(x0, y, 0)); scene.add(car); scenery.push({obj: car, rel: TRAFFIC_REL});
   }
 }
 // Poly Haven models (CC0): fill the scenery slots once each model has loaded; scale = drawn size / model size
@@ -458,17 +458,6 @@ const PH = {facade: ['modular_urban_apartments_facade', 1], tree: ['island_tree_
             lamp: ['street_lamp_01', 1.35], box: ['utility_box_01', 1.2], barrier: ['concrete_road_barrier_02', 1.0]};
 function loadModels() {
   const loader = new THREE.GLTFLoader();
-  // two downloaded saloons (credits in models/CREDITS.txt); they face +z, traffic drives towards -x
-  const carModels = [];
-  [['toyama_xr_sedan', 1, /paint/i], ['pontiac_gto_1965', 100, /carpaint/i]].forEach(([file, k, paintRe], mi) => loader.load('models/' + file + '.glb', g => {
-    const m = g.scene; m.scale.setScalar(k); m.rotation.y = -Math.PI / 2;
-    m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-    for (const s of slots.car.filter(c => c.model === mi)) {
-      const c = m.clone(true);
-      c.traverse(o => { if (o.isMesh && paintRe.test(o.material.name)) { o.material = o.material.clone(); o.material.color.copy(L(s.paint)); } });
-      s.g.add(c);
-    }
-  }, undefined, e => console.error('car', file, e)));
   for (const [kind, [file, k]] of Object.entries(PH)) loader.load('models/' + file + '.glb', g => {
     const m = g.scene; m.scale.setScalar(k);
     m.traverse(o => { if (!o.isMesh) return; o.castShadow = kind !== 'facade'; o.receiveShadow = true;
