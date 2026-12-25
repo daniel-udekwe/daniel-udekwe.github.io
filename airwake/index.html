@@ -123,7 +123,7 @@ input[type=range]{width:100%;height:22px;accent-color:#4b5563}
     <p>A neural network trained on 300 lattice-Boltzmann simulations predicts the airflow around the vehicle, here in your browser. The vehicle stays still while the road and air move past, as in a wind tunnel. Drag the Dock and Start labels to move them.</p>
     <p><b>Accuracy.</b> The network is 0.03–0.05 of air speed off the simulations; the simulations are 0.15–0.20 off wind-tunnel data and overpredict separation over rounded front edges. The roadside buildings and other traffic are scenery: the airflow is for the vehicle alone on an open road.</p>
     <p><b>Drone model.</b> DJI's published mass, size, top speed and tilt limit (the Avata 2's tilt limit is estimated). Gusts come from the predicted turbulence; an estimated position controller holds the path. Positioning error, downwash and catching up with the vehicle are not modelled. Drones are drawn 1.5 times life size, to scale with each other.</p>
-    <p><b>Models.</b> Trees, shrubs, street lamps, barriers, utility boxes and the apartment front are from <a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a> (CC0), by Rob Tuytel, Rico Cilliers, James Ray Cock, Jenelle van Heerden, Josh Dean and Amal Kumar. Simplified for the web; details in <a href="models/CREDITS.txt" target="_blank" rel="noopener">CREDITS.txt</a>.</p>
+    <p><b>Models.</b> Trees, shrubs, street lamps, barriers, utility boxes and the apartment front are from <a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a> (CC0), by Rob Tuytel, Rico Cilliers, James Ray Cock, Jenelle van Heerden, Josh Dean and Amal Kumar. Truck: <a href="https://sketchfab.com/3d-models/truck-eda924f23ba04cd5b1e5160abf2320fa" target="_blank" rel="noopener">Truck</a> by ROY (CC BY 4.0). Simplified for the web; details in <a href="models/CREDITS.txt" target="_blank" rel="noopener">CREDITS.txt</a>.</p>
     <p id="mver"></p>
   </div>
   <div id="body">
@@ -347,7 +347,7 @@ async function evaluate() {
 
 // ---------- scene ----------
 let renderer, scene, camera, controls, vehGroup, bodyMesh, pad, padMat, occ, lines, points, pPos, pCol, pAge, arrows, pathMesh, dashes = [], scenery = [], props = [];
-const NP = 6000;
+const NP = 10000;
 const T = (x, y, z) => new THREE.Vector3(x, z, -y);   // simulation (x rearwards along the vehicle, y left, z up) -> three.js
 const dockW = () => { const d = V[state.veh].dock; return [d.x + state.dock[0], d.y + state.dock[1], d.z + state.dock[2]]; };
 function buildScene() {
@@ -382,7 +382,7 @@ function buildScene() {
   const geo = new THREE.BufferGeometry();
   pPos = new Float32Array(NP * 3); pCol = new Float32Array(NP * 3); pAge = new Float32Array(NP);
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NP * 3), 3)); geo.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
-  points = new THREE.Points(geo, new THREE.PointsMaterial({size: 0.05, vertexColors: true, toneMapped: false})); points.visible = false; scene.add(points);
+  points = new THREE.Points(geo, new THREE.PointsMaterial({size: 0.06, vertexColors: true, toneMapped: false})); points.visible = false; scene.add(points);
   addEventListener('resize', resize); resize();
   setVehicle();
   renderer.setAnimationLoop(frame);
@@ -398,7 +398,7 @@ function windowTexture(glass, frame, cols, rows) {
   const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t;
 }
 const TRAFFIC_REL = 2.5;   // every other vehicle drifts back at the same speed relative to ours (m/s, before the 0.25 slow-motion)
-const slots = {facade: [], tree: [], small: [], shrub: [], lamp: [], box: [], barrier: [], car: []};
+const slots = {facade: [], tree: [], small: [], shrub: [], lamp: [], box: [], barrier: [], car: [], truck: []};
 function buildScenery() {
   const r = rng(7), box = new THREE.BoxGeometry(1, 1, 1);
   // verges: trees, shrubs and street furniture between the kerb and the buildings
@@ -444,12 +444,13 @@ function buildScenery() {
   }
   // traffic in the neighbouring lanes, each vehicle with its own speed relative to ours
   const paints = [0xf4f5f7, 0xb9bfc7, 0x2a2e35, 0x3b5b8c, 0xa8323e, 0x7c848f, 0xe8e2d4];
-  const types = ['sedan', 'suv', 'hatch', 'sedan', 'van', 'semi', 'suv', 'hatch'];
-  const lanes = [[3.8, -2.5, [-48, -20, 14, 40, 66, 92]], [-3.8, 3, [-62, -30, 20, 46, 74]]];
+  const types = ['truck', 'van', 'van', 'truck', 'van'];
+  const lanes = [[3.8, -2.5, [-60, -20, 25, 70]], [-3.8, 3, [-75, -35, 12, 55]]];   // wide gaps: the trucks are 14 m long
   let n = 0;
   for (const [y, rel, xs] of lanes) for (const x0 of xs) {
     const type = types[n % types.length], paint = paints[(n * 3) % paints.length]; n++;
-    const car = makeCar(type, paint);
+    const car = type === 'truck' ? new THREE.Group() : makeCar(type, paint);
+    if (type === 'truck') slots.truck.push(car);
     car.position.copy(T(x0, y, 0)); scene.add(car); scenery.push({obj: car, rel: TRAFFIC_REL});
   }
 }
@@ -458,6 +459,11 @@ const PH = {facade: ['modular_urban_apartments_facade', 1], tree: ['island_tree_
             lamp: ['street_lamp_01', 1.35], box: ['utility_box_01', 1.2], barrier: ['concrete_road_barrier_02', 1.0]};
 function loadModels() {
   const loader = new THREE.GLTFLoader();
+  loader.load('models/flatbed_truck.glb', g => {
+    const m = g.scene, k = 0.89; m.scale.setScalar(k); m.rotation.y = -Math.PI / 2; m.position.y = 2.293 * k;
+    m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    for (const s of slots.truck) { const c = m.clone(); s.add(c); s.add(contactShadow(14.3, 2.6, 0.5)); }
+  }, undefined, e => console.error('truck', e));
   for (const [kind, [file, k]] of Object.entries(PH)) loader.load('models/' + file + '.glb', g => {
     const m = g.scene; m.scale.setScalar(k);
     m.traverse(o => { if (!o.isMesh) return; o.castShadow = kind !== 'facade'; o.receiveShadow = true;
@@ -550,8 +556,8 @@ function inside(x, y, z) {
 }
 
 // ---------- colours ----------
-const SPEED = [[0, [92, 64, 170]], [0.4, [70, 110, 190]], [0.7, [38, 160, 150]], [0.9, [110, 196, 110]], [1, [178, 222, 92]]];
-const GUSTC = [[0, [178, 222, 92]], [0.35, [38, 160, 150]], [0.7, [70, 110, 190]], [1, [120, 60, 170]]];
+const SPEED = [[0, [58, 30, 120]], [0.4, [40, 70, 150]], [0.7, [15, 110, 100]], [0.9, [45, 135, 50]], [1, [95, 150, 25]]];
+const GUSTC = [[0, [95, 150, 25]], [0.35, [15, 110, 100]], [0.7, [40, 70, 150]], [1, [90, 25, 130]]];
 function cmap(t, s) { t = Math.max(0, Math.min(1, t));
   for (let i = 1; i < s.length; i++) if (t <= s[i][0]) { const [a, ca] = s[i - 1], [b, cb] = s[i], f = (t - a) / (b - a); return ca.map((c, k) => c + f * (cb[k] - c)); }
   return s[s.length - 1][1]; }
@@ -571,14 +577,14 @@ const lineMat = new THREE.ShaderMaterial({
     void main(){ vCol = lcol; vTau = tau; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: `uniform float uTime; varying vec3 vCol; varying float vTau;
     void main(){ float ph = fract(vTau * 7.0 - uTime * 0.9);
-      float a = 0.18 + 0.82 * smoothstep(0.0, 0.08, ph) * pow(1.0 - ph, 2.2);
-      gl_FragColor = vec4(vCol, a * 0.9); }`,
+      float a = 0.38 + 0.62 * smoothstep(0.0, 0.08, ph) * pow(1.0 - ph, 2.2);
+      gl_FragColor = vec4(vCol, a); }`,
   transparent: true, depthWrite: false,
 });
 function drawLines() {
   if (lines) { scene.remove(lines); lines.geometry.dispose(); }
   const F = field, d = F.v.dock, s = [0, 0, 0, 0], pos = [], col = [], tau = [], C = colourer(F), seeds = [];
-  for (let y = -2.6; y <= 2.61; y += 0.4) for (let z = Math.max(F.g.zs[0] + 0.05, 0.08); z <= 3.2; z += 0.24) seeds.push([F.g.xs[0] + 0.01, y + (z * 7.3 % 1) * 0.12, z]);
+  for (let y = -2.7; y <= 2.71; y += 0.25) for (let z = Math.max(F.g.zs[0] + 0.05, 0.08); z <= 3.4; z += 0.16) seeds.push([F.g.xs[0] + 0.01, y + (z * 7.3 % 1) * 0.12, z]);
   for (const sd of seeds) {
     let [x, y, z] = sd, prev = null, t = Math.random() * 0.2;
     for (let n = 0; n < 240; n++) {
