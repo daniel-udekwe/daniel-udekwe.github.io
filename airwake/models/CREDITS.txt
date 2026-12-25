@@ -4,14 +4,3 @@ Poly Haven (https://polyhaven.com), CC0 1.0:
   island_tree_02 (Rob Tuytel, Rico Cilliers); searsia_lucida (James Ray Cock, Jenelle van Heerden);
   shrub_02 (Rico Cilliers); street_lamp_01 (Josh Dean); concrete_road_barrier_02 (Amal Kumar);
   utility_box_01 (James Ray Cock); modular_urban_apartments_facade (James Ray Cock)
-
-toyama_xr_sedan.glb
-  This work is based on "Generic Toyama XR Sedan" (https://sketchfab.com/3d-models/generic-toyama-xr-sedan-a161542c38ac44fca3b1c283f6d986bb)
-  by mk2design (https://sketchfab.com/mk2design) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/).
-  Changes: textures resized, geometry quantized, paint colour varied in the demo.
-
-pontiac_gto_1965.glb
-  This work is based on "1965 Pontiac GTO" (https://sketchfab.com/3d-models/1965-pontiac-gto-b70ebfcb415146c7b8442ea2877af7ad)
-  by Ddiaz Design (https://sketchfab.com/ddiaz-design) licensed under CC-BY-NC-SA-4.0 (http://creativecommons.org/licenses/by-nc-sa/4.0/).
-  Changes: textures resized, geometry quantized, rescaled, paint colour varied in the demo.
-  This modified model is shared under the same licence, CC-BY-NC-SA-4.0, for non-commercial use.
