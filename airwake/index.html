@@ -197,7 +197,7 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 let V = [], meta, session, field = null, busy = false, again = false, results = null;
 const PRESETS = {behind: [5, 0, 0.6], above: [0, 0, 4], side: [0, -5, 1.2]};
 const DEFAULTS = {veh: 0, speed: 22, wind: 5, ti: 5, q: 'speed', drn: 1, vapp: 1.5, man: 'land', vis: 'lines', fc: true, tab: 'ok',
-                  pre: 'behind', start: [5, 0, 0.6], dock: [0, 0, 0], fly: [true, true, true]};
+                  pre: 'behind', start: [5, 0, 0.6], dock: [0, 0, 0], fly: [true, false, false]};
 const clone = o => JSON.parse(JSON.stringify(o));
 const state = Object.assign(clone(DEFAULTS), window.claude?.hot?.data || {});
 
