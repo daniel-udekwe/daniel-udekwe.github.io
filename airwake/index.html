@@ -607,9 +607,12 @@ function makeCar(type, paint) {
   g.add(contactShadow(Lc, P.W, 0.5));
   return g;
 }
+// the view starts close to each vehicle and can zoom in but not out past where it starts
+const VIEW_ZOOM = 0.72;
 function homeCamera() {
-  const d = V[state.veh].dock, k = 1 + d.z * 0.08;
-  camera.position.copy(T(d.x + 2 + 11 * k, -10.5 * k, d.z + 6 * k)); controls.target.copy(T(d.x + 2, 0, d.z * 0.5)); controls.update();
+  const d = V[state.veh].dock, k = (1 + d.z * 0.08) * VIEW_ZOOM;
+  camera.position.copy(T(d.x + 2 + 11 * k, -10.5 * k, d.z + 6 * k)); controls.target.copy(T(d.x + 2, 0, d.z * 0.5));
+  controls.maxDistance = camera.position.distanceTo(controls.target); controls.minDistance = 2.5; controls.update();
 }
 function setVehicle() {
   const v = V[state.veh];
