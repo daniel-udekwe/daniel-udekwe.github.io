@@ -122,7 +122,7 @@ input[type=range]{width:100%;height:22px;accent-color:#4b5563}
   <div id="info">
     <p>A neural network trained on 300 lattice-Boltzmann simulations predicts the airflow around the vehicle, here in your browser. The vehicle stays still while the road and air move past, as in a wind tunnel. Drag the Dock and Start labels to move them.</p>
     <p><b>Accuracy.</b> The network is 0.03–0.05 of air speed off the simulations; the simulations are 0.15–0.20 off wind-tunnel data and overpredict separation over rounded front edges. The roadside buildings and other traffic are scenery: the airflow is for the vehicle alone on an open road.</p>
-    <p><b>Drone model.</b> DJI's published mass, size, top speed and tilt limit (the Avata 2's tilt limit is estimated). Gusts come from the predicted turbulence; an estimated position controller holds the path. Positioning error, downwash and catching up with the vehicle are not modelled. Drones are drawn 1.5 times life size, to scale with each other.</p>
+    <p><b>Drone model.</b> DJI's published mass, size, top speed and tilt limit (the Avata 2's tilt limit is estimated). Gusts combine the vehicle's own turbulence, predicted by the model, with atmospheric turbulence (the Turbulence slider); in addition the crosswind itself wanders (Crosswind gusts, standard deviation over a 60 m gust length), which swings the whole airwake, treated as quasi-steady. An estimated position controller holds the path. Positioning error, downwash and catching up with the vehicle are not modelled. Drones are drawn 1.5 times life size, to scale with each other.</p>
     <p><b>Models.</b> Trees, shrubs, street lamps, barriers, utility boxes and the apartment front are from <a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a> (CC0), by Rob Tuytel, Rico Cilliers, James Ray Cock, Jenelle van Heerden, Josh Dean and Amal Kumar. Traffic: <a href="https://sketchfab.com/3d-models/generic-toyama-xr-sedan-a161542c38ac44fca3b1c283f6d986bb" target="_blank" rel="noopener">Generic Toyama XR Sedan</a> by mk2design (CC BY 4.0). Simplified for the web; details in <a href="models/CREDITS.txt" target="_blank" rel="noopener">CREDITS.txt</a>.</p>
     <p id="mver"></p>
   </div>
@@ -143,7 +143,8 @@ input[type=range]{width:100%;height:22px;accent-color:#4b5563}
         <div class="r"><span>Start</span><div class="seg" id="pre" role="group" aria-label="Start position"><button type="button" data-v="behind">Behind</button><button type="button" data-v="above">Above</button><button type="button" data-v="side">Side</button></div></div>
         <div class="r"><label for="sz">Start height</label><div class="sl"><input id="sz" type="range" min="0.3" max="5" step="0.1" value="0.6"><output id="szv"></output></div></div>
         <div class="r"><label for="vapp">Approach speed</label><div class="sl"><input id="vapp" type="range" min="0.5" max="3" step="0.25" value="1.5"><output id="vappv"></output></div></div>
-        <div class="r"><label for="ti">Turbulence</label><div class="sl"><input id="ti" type="range" min="1" max="10" step="0.5" value="5"><output id="tiv"></output></div></div>
+        <div class="r"><label for="ti">Turbulence</label><div class="sl"><input id="ti" type="range" min="0" max="10" step="0.5" value="5"><output id="tiv"></output></div></div>
+        <div class="r"><label for="gw">Crosswind gusts</label><div class="sl"><input id="gw" type="range" min="0" max="4" step="0.25" value="1.5"><output id="gwv"></output></div></div>
         <p class="note">Drag the Dock and Start labels in the view to move them.</p>
       </div>
     </section>
@@ -196,7 +197,7 @@ const L = h => new THREE.Color(h).convertSRGBToLinear();   // sRGB hex -> linear
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 let V = [], meta, session, field = null, busy = false, again = false, results = null;
 const PRESETS = {behind: [5, 0, 0.6], above: [0, 0, 4], side: [0, -5, 1.2]};
-const DEFAULTS = {veh: 1, speed: 12, wind: 3, ti: 5, q: 'speed', drn: 1, vapp: 1.5, man: 'land', vis: 'lines', fc: true, tab: 'ok',
+const DEFAULTS = {veh: 1, speed: 12, wind: 3, ti: 5, gw: 1.5, q: 'speed', drn: 1, vapp: 1.5, man: 'land', vis: 'lines', fc: true, tab: 'ok',
                   pre: 'behind', start: [5, 0, 0.6], dock: [0, 0, 0], fly: [true, false, false]};
 const clone = o => JSON.parse(JSON.stringify(o));
 const state = Object.assign(clone(DEFAULTS), window.claude?.hot?.data || {});
@@ -242,7 +243,7 @@ function infer(xyz, xr) {
 }
 function cond(speed = state.speed, wind = state.wind) {
   const v = V[state.veh], yaw = Math.atan2(wind, speed) / DEG, air = Math.hypot(speed, wind);
-  const f = Object.assign({}, v.features, {speed_mps: speed, yaw_deg: yaw, inlet_ti: state.ti / 100});
+  const f = Object.assign({}, v.features, {speed_mps: speed, yaw_deg: yaw, inlet_ti: 0.055});   // inlet_ti carries no information; held at its mean
   return {v, yaw, air, speed, wind, xr: Float32Array.from(meta.inputs.map(n => f[n] ?? 0)), y1: 3 + 10 * Math.tan(yaw * DEG)};
 }
 const toVel = (f, i, air) => [f[9 * i] * air, f[9 * i + 1] * air, f[9 * i + 2] * air];
@@ -333,19 +334,39 @@ function nominal(vapp, up, dt = 0.02) {
   if (up) { out.reverse(); for (const q of out) q.v = q.v.map(c => -c); }
   return out;
 }
+// Air along the path. Gust strength combines the vehicle's own turbulence (from the model) with atmospheric
+// turbulence (the Turbulence slider, % of air speed); independent, so their variances add.
 async function pathAir(c, path) {
-  const n = path.length, xyz = new Float32Array(n * 3), r = c.v.region;
+  const n = path.length, xyz = new Float32Array(n * 3), r = c.v.region, atm = state.ti / 100 * c.air;
   path.forEach((q, i) => xyz.set(q.p, 3 * i));
   const f = await infer(xyz, c.xr), U = [], S = [], free = [Math.cos(c.yaw * DEG) * c.air, Math.sin(c.yaw * DEG) * c.air, 0];
   path.forEach((q, i) => { const [x, y, z] = q.p, ins = x >= r.x[0] && x <= r.x[1] && y >= r.y[0] && y <= c.y1 && z >= r.z[0] && z <= r.z[1];
-    U.push(ins ? toVel(f, i, c.air) : free); S.push(ins ? toGust(f, i, c.air) : state.ti / 100 * c.air); });
+    U.push(ins ? toVel(f, i, c.air) : free); S.push(ins ? Math.hypot(toGust(f, i, c.air), atm) : atm); });
   return {U, S};
 }
-function fly(D, path, air, seed) {
-  const dt = 0.02, r = rng(seed), om = D.w, e = [0, 0, 0], ev = [0, 0, 0], g = [0, 0, 0], track = [], att = [];
-  let maxAir = 0, maxAt = 0, maxDev = 0;
+// Crosswind gusts: the crosswind wanders around its mean with standard deviation gw (m/s) over a 60 m gust length,
+// which swings the yaw and so the whole airwake. The model is evaluated at five crosswinds spanning +-2.5 standard
+// deviations and the flight interpolates between them (quasi-steady: gusts much longer than the vehicle).
+const LGUST = 60;
+async function gustAir(c, path) {
+  const sd = +state.gw, ms = sd > 0 ? [-2.5, -1.25, 0, 1.25, 2.5] : [0];
+  const W = [...new Set(ms.map(m => Math.min(15, Math.max(0, c.wind + m * sd))))].sort((a, b) => a - b);
+  const A = []; for (const w of W) A.push(await pathAir(cond(c.speed, w), path));
+  return {W, A, mean: c.wind, sd, air: c.air};
+}
+function fly(D, path, gs, seed) {
+  const dt = 0.02, r = rng(seed), om = D.w, e = [0, 0, 0], ev = [0, 0, 0], g = [0, 0, 0], track = [], att = [], wind = [], UU = [];
+  let maxAir = 0, maxAt = 0, maxDev = 0, wp = gs.sd * randn(r);
+  const tauW = LGUST / Math.max(gs.air, 1), W = gs.W;
   path.forEach((q, i) => {
-    const U = air.U[i], sig = air.S[i], a = Math.hypot(U[0] - q.v[0], U[1] - q.v[1], U[2] - q.v[2]);
+    // the crosswind now, and the air there interpolated between the crosswinds the model was evaluated at
+    wp += -wp / tauW * dt + gs.sd * Math.sqrt(2 * dt / tauW) * randn(r);
+    const w = Math.min(W[W.length - 1], Math.max(W[0], gs.mean + wp)); wind.push(w);
+    let j = 0; while (j < W.length - 2 && w > W[j + 1]) j++;
+    const f = W.length > 1 ? (w - W[j]) / (W[j + 1] - W[j]) : 0, A0 = gs.A[j], A1 = gs.A[Math.min(j + 1, W.length - 1)];
+    const U = [0, 1, 2].map(k => A0.U[i][k] + f * (A1.U[i][k] - A0.U[i][k])), sig = A0.S[i] + f * (A1.S[i] - A0.S[i]);
+    UU.push(U);
+    const a = Math.hypot(U[0] - q.v[0], U[1] - q.v[1], U[2] - q.v[2]);
     if (a > maxAir) { maxAir = a; maxAt = i; }
     const tau = LG / Math.max(a, 1), acc = [0, 0, 0], nxt = path[Math.min(i + 1, path.length - 1)].v;
     for (let k = 0; k < 3; k++) {
@@ -360,8 +381,8 @@ function fly(D, path, air, seed) {
     track.push(q.p.map((x, k) => x + e[k]));
   });
   // the first point where the air outruns the drone: from there it is swept back
-  const over = path.findIndex((q, i) => Math.hypot(air.U[i][0] - q.v[0], air.U[i][1] - q.v[1], air.U[i][2] - q.v[2]) > D.vmax);
-  return {track, att, maxAir, maxAt, over, miss: Math.hypot(e[0], e[1]), maxDev, tooFast: maxAir > D.vmax};
+  const over = path.findIndex((q, i) => Math.hypot(UU[i][0] - q.v[0], UU[i][1] - q.v[1], UU[i][2] - q.v[2]) > D.vmax);
+  return {track, att, wind, maxAir, maxAt, over, miss: Math.hypot(e[0], e[1]), maxDev, tooFast: maxAir > D.vmax};
 }
 function judge(D, runs, pad, up) {
   const tol = (pad - D.size) / 2;
@@ -369,7 +390,7 @@ function judge(D, runs, pad, up) {
   return {tol, ok, frac: ok / runs.length};
 }
 async function evalAll(c, n, seed0, only) {
-  const up = state.man === 'up', path = nominal(state.vapp, up), air = await pathAir(c, path), out = [];
+  const up = state.man === 'up', path = nominal(state.vapp, up), air = await gustAir(c, path), out = [];
   for (const [i, D] of DRONES.entries()) {
     if (only != null && i !== only) { out.push(null); continue; }
     const runs = Array.from({length: n}, (_, k) => fly(D, path, air, seed0 + 7919 * k)), J = judge(D, runs, c.v.dock.length, up);
@@ -437,7 +458,7 @@ function windowTexture(glass, frame, cols, rows) {
   g.fillStyle = glass; for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) g.fillRect(4 + i * 64 / cols, 6 + j * 64 / rows, 64 / cols - 8, 64 / rows - 12);
   const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t;
 }
-const TRAFFIC_REL = 2.5;   // every other vehicle drifts back at the same speed relative to ours (m/s, before the 0.25 slow-motion)
+const TRAFFIC_V = 11, SLOWMO = 0.4;   // other traffic travels at 11 m/s on the road; scenery plays at 0.4 times real speed
 const slots = {facade: [], tree: [], small: [], shrub: [], lamp: [], box: [], barrier: [], car: []};
 function buildScenery() {
   const r = rng(7), box = new THREE.BoxGeometry(1, 1, 1);
@@ -501,7 +522,7 @@ function buildScenery() {
     const paint = paints[(n * 3) % paints.length]; n++;
     const car = new THREE.Group();
     slots.car.push({g: car, paint});
-    car.position.copy(T(x0, y, 0)); scene.add(car); scenery.push({obj: car, rel: TRAFFIC_REL});
+    car.position.copy(T(x0, y, 0)); scene.add(car); scenery.push({obj: car, traffic: true});
   }
 }
 // Poly Haven models (CC0): fill the scenery slots once each model has loaded; scale = drawn size / model size
@@ -627,14 +648,18 @@ function inside(x, y, z) {
 }
 
 // ---------- colours ----------
-const SPEED = [[0, [58, 30, 120]], [0.4, [40, 70, 150]], [0.7, [15, 110, 100]], [0.9, [45, 135, 50]], [1, [95, 150, 25]]];
+// speed relative to the oncoming air, 0.2x to 1.25x: deep blue in the slow wake, neutral grey for undisturbed air
+// (1.0x sits at 0.76 on the ramp), orange to red where the flow speeds up over the body
+const SPEED = [[0, [24, 38, 104]], [0.35, [44, 102, 182]], [0.62, [138, 166, 196]], [0.762, [176, 180, 186]], [0.88, [232, 146, 62]], [1, [196, 58, 38]]];
 const GUSTC = [[0, [95, 150, 25]], [0.35, [15, 110, 100]], [0.7, [40, 70, 150]], [1, [90, 25, 130]]];
 function cmap(t, s) { t = Math.max(0, Math.min(1, t));
   for (let i = 1; i < s.length; i++) if (t <= s[i][0]) { const [a, ca] = s[i - 1], [b, cb] = s[i], f = (t - a) / (b - a); return ca.map((c, k) => c + f * (cb[k] - c)); }
   return s[s.length - 1][1]; }
 function colourer(F) {
-  if (state.q === 'gust') { const hi = Math.max(1, F.air * 0.12); return {f: s => cmap(s[3] / hi, GUSTC), hi, s: GUSTC, unit: 'Gust strength, m/s'}; }
-  const hi = F.air * 1.1; return {f: s => cmap(Math.hypot(s[0], s[1], s[2]) / hi, SPEED), hi, s: SPEED, unit: 'Wind speed past the vehicle, m/s'};
+  if (state.q === 'gust') { const hi = Math.max(1, F.air * 0.12); return {f: s => cmap(s[3] / hi, GUSTC), w: s => Math.min(1, Math.max(0.12, 2.5 * s[3] / hi)), lo: '0', hi: hi.toFixed(0), s: GUSTC, unit: 'Gust strength, m/s'}; }
+  const rel = s => Math.hypot(s[0], s[1], s[2]) / F.air;
+  return {f: s => cmap((rel(s) - 0.2) / 1.05, SPEED), w: s => Math.min(1, Math.max(0.12, Math.abs(rel(s) - 1) / 0.22)),
+          lo: '0.2×', hi: '1.25×', s: SPEED, unit: 'Wind speed relative to the oncoming air'};
 }
 const BG = [243, 244, 246];
 
@@ -644,35 +669,47 @@ function drawField() { drawLines(); drawArrows(); drawLegend(); for (let i = 0; 
 // start of its line, and the shader lights up a moving band of travel time.
 const lineMat = new THREE.ShaderMaterial({
   uniforms: {uTime: {value: 0}},
-  vertexShader: `attribute vec3 lcol; attribute float tau; varying vec3 vCol; varying float vTau;
-    void main(){ vCol = lcol; vTau = tau; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-  fragmentShader: `uniform float uTime; varying vec3 vCol; varying float vTau;
+  vertexShader: `attribute vec3 lcol; attribute float tau; attribute float lw; varying vec3 vCol; varying float vTau; varying float vW;
+    void main(){ vCol = lcol; vTau = tau; vW = lw; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `uniform float uTime; varying vec3 vCol; varying float vTau; varying float vW;
     void main(){ float ph = fract(vTau * 7.0 - uTime * 0.9);
       float a = 0.38 + 0.62 * smoothstep(0.0, 0.08, ph) * pow(1.0 - ph, 2.2);
-      gl_FragColor = vec4(vCol, a); }`,
+      gl_FragColor = vec4(vCol, a * vW); }`,
   transparent: true, depthWrite: false,
 });
+// Seeds sit on a plane across the oncoming air, upstream of the model's region, evenly spaced across the flow; each
+// travels straight with the undisturbed air until it enters the region and is traced from there. Lines fade in over
+// their first 0.8 m and out over their last 1.2 m, and lines in undisturbed air are drawn faint, so the airwake stands out.
 function drawLines() {
   if (lines) { scene.remove(lines); lines.geometry.dispose(); }
-  const F = field, d = F.v.dock, s = [0, 0, 0, 0], pos = [], col = [], tau = [], C = colourer(F), seeds = [];
-  for (let y = -2.7; y <= 2.71; y += 0.25) for (let z = Math.max(F.g.zs[0] + 0.05, 0.08); z <= 3.4; z += 0.16) seeds.push([F.g.xs[0] + 0.01, y + (z * 7.3 % 1) * 0.12, z]);
-  for (const sd of seeds) {
-    let [x, y, z] = sd, prev = null, t = Math.random() * 0.2;
-    for (let n = 0; n < 240; n++) {
+  const F = field, d = F.v.dock, s = [0, 0, 0, 0], pos = [], col = [], tau = [], lw = [], C = colourer(F);
+  const cy = Math.cos(F.yaw * DEG), sy = Math.sin(F.yaw * DEG), x0 = F.g.xs[0], y0 = F.g.ys[0], x1 = x0 + (F.nx - 1) * H, y1 = y0 + (F.ny - 1) * H;
+  const corners = [[x0, y0], [x1, y0], [x0, y1], [x1, y1]], across = corners.map(([x, y]) => -sy * x + cy * y), along = corners.map(([x, y]) => cy * x + sy * y);
+  const a0 = Math.min(...across), a1 = Math.max(...across), u0 = Math.min(...along) - 0.5;
+  for (let a = a0 + 0.2; a < a1; a += 0.5) for (let z0 = Math.max(F.g.zs[0] + 0.08, 0.1); z0 <= 3.3; z0 += 0.3) {
+    let z = z0, x = cy * u0 - sy * (a + (z * 7.3 % 1) * 0.15), y = sy * u0 + cy * (a + (z * 7.3 % 1) * 0.15), entered = false;
+    for (let n = 0; n < 200 && !entered; n++) { if (sample(F, x, y, z, s) && !inside(x, y, z)) entered = true; else { x += cy * 0.15; y += sy * 0.15; } }
+    if (!entered) continue;
+    const L = [];
+    let t = Math.random() * 0.2;
+    for (let n = 0; n < 260; n++) {
       if (!sample(F, x, y, z, s) || inside(x, y, z)) break;
-      const fade = Math.min(1, n / 10) * Math.min(1, (240 - n) / 40), c = C.f(s).map((v, k) => (BG[k] + Math.max(0.35, fade) * (v - BG[k])) / 255);
-      const cur = [d.x + x, d.z + z, -(d.y + y)];
-      if (prev) { pos.push(...prev.p, ...cur); col.push(...prev.c, ...c); tau.push(prev.t, t); }
-      prev = {p: cur, c, t};
+      L.push({p: [d.x + x, d.z + z, -(d.y + y)], c: C.f(s), w: C.w(s), t});
       const sp = Math.hypot(s[0], s[1], s[2]) || 1, h = 0.09 / sp, mx = x + s[0] * h, my = y + s[1] * h, mz = z + s[2] * h;
       if (!sample(F, mx, my, mz, s)) break;
       const sp2 = Math.hypot(s[0], s[1], s[2]) || 1, h2 = 0.18 / sp2; x += s[0] * h2; y += s[1] * h2; z += s[2] * h2;
       t += h2;                                   // seconds of travel for this step
     }
+    if (L.length < 6) continue;
+    const n = L.length, len = (n - 1) * 0.18;
+    for (let i = 1; i < n; i++) for (const k of [i - 1, i]) {
+      const arc = k * 0.18, fade = Math.min(1, arc / 0.8, (len - arc) / 1.2);
+      pos.push(...L[k].p); col.push(...L[k].c.map(v => v / 255)); tau.push(L[k].t); lw.push(Math.max(0, fade) * L[k].w);
+    }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('lcol', new THREE.Float32BufferAttribute(col, 3));
-  g.setAttribute('tau', new THREE.Float32BufferAttribute(tau, 1));
+  g.setAttribute('tau', new THREE.Float32BufferAttribute(tau, 1)); g.setAttribute('lw', new THREE.Float32BufferAttribute(lw, 1));
   lines = new THREE.LineSegments(g, lineMat);
   lines.visible = state.vis === 'lines'; scene.add(lines);
 }
@@ -691,7 +728,7 @@ function drawArrows() {
 function drawLegend() {
   const C = colourer(field), r = $('ramp').getContext('2d');
   for (let x = 0; x < 140; x++) { const c = cmap(x / 139, C.s); r.fillStyle = `rgb(${c.map(Math.round)})`; r.fillRect(x, 0, 1, 8); }
-  $('lo').textContent = '0'; $('hi').textContent = C.hi.toFixed(0); $('qty').textContent = C.unit;
+  $('lo').textContent = C.lo; $('hi').textContent = C.hi; $('qty').textContent = C.unit;
   $('legend').style.display = state.vis === 'none' ? 'none' : '';
 }
 const tmp = [0, 0, 0, 0];
@@ -902,6 +939,11 @@ function stepFlight(dt) {
   for (const f of flight.list) if (f.obj) for (const r of f.obj.userData.rotors) r.rotation.y += dt * 40;
   if (flight.done || reduce.matches) return;
   const f = flight.list[flight.k], last = f.r.track.length - 1;
+  if (f.r.wind && arrows && field) {                // the wind arrows on the road swing with the crosswind gust now
+    const w = f.r.wind[Math.min(f.idx, f.r.wind.length - 1)], yw = Math.atan2(w, field.speed);
+    for (const a of arrows.children) a.rotation.z = yw;
+    $('scale').textContent = `Air arrives at ${(yw / DEG).toFixed(0)}° to the vehicle, ${Math.hypot(field.speed, w).toFixed(1)} m/s (crosswind gusting ${w.toFixed(1)} m/s)`;
+  }
   f.t += dt * 1.5;                                  // played at 1.5 times real time
   // a swept-back drone is shown for 2.5 s, then the next one starts
   const end = f.r.over >= 0 ? Math.min(last, f.r.over + 125) : last;
@@ -961,9 +1003,9 @@ function frame(now) {
   if (!reduce.matches) lineMat.uniforms.uTime.value = now / 1000;
   if (!reduce.matches && field) {
     // the vehicle drives towards -x, so the road and buildings run past it towards +x; other cars move at their own pace
-    const vroad = field.speed * 0.25;
+    const vroad = +state.speed * SLOWMO, vcar = (+state.speed - TRAFFIC_V) * SLOWMO;   // the slider takes effect at once
     for (const m of dashes) { m.position.x += vroad * dt; if (m.position.x > 100) m.position.x -= 182; }
-    for (const s of scenery) { const o = s.obj; o.position.x += (s.rel ? s.rel * 0.25 : vroad) * dt; const L = SPAN[1] - SPAN[0];
+    for (const s of scenery) { const o = s.obj; o.position.x += (s.traffic ? vcar : vroad) * dt; const L = SPAN[1] - SPAN[0];
       if (o.position.x > SPAN[1]) o.position.x -= L; else if (o.position.x < SPAN[0]) o.position.x += L; }
   }
   if (field && state.vis === 'parts') {
@@ -1002,7 +1044,7 @@ function buildUI() {
   const press = (id, val) => $(id).querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === String(val))));
   syncUI = () => {
     press('veh', state.veh); press('man', state.man); press('vis', state.vis); press('q', state.q); press('pre', state.pre);
-    for (const k of ['speed', 'wind', 'ti', 'vapp']) $(k).value = state[k];
+    for (const k of ['speed', 'wind', 'ti', 'gw', 'vapp']) $(k).value = state[k];
     $('sz').value = state.start[2];
     $('fc').checked = state.fc;
     document.querySelectorAll('.tabs button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.t === state.tab)));
@@ -1013,11 +1055,12 @@ function buildUI() {
     $('windv').textContent = `${(+state.wind).toFixed(1)} m/s`;
     $('tiv').textContent = `${(+state.ti).toFixed(1)} %`;
     $('vappv').textContent = `${(+state.vapp).toFixed(2)} m/s`;
+    $('gwv').textContent = `±${(+state.gw).toFixed(2)} m/s`;
     $('szv').textContent = `${(+state.start[2]).toFixed(1)} m`;
     $('yawv').innerHTML = `${Math.round(state.speed * 3.6)} km/h; the air arrives at ${c.yaw.toFixed(1)}°, ${c.air.toFixed(1)} m/s.` +
       (c.yaw > 26 ? ` <span class="warn">Beyond the training range (26°): the model is extrapolating.</span>` : '');
     $('missum').textContent = `${V[state.veh].label} · ${(+state.speed).toFixed(0)} m/s · ${(+state.wind).toFixed(1)} m/s crosswind`;
-    $('flightsum').textContent = `${state.man === 'up' ? 'Take off' : 'Land'} · ${(+state.vapp).toFixed(1)} m/s · ${(+state.ti).toFixed(0)}% turbulence`;
+    $('flightsum').textContent = `${state.man === 'up' ? 'Take off' : 'Land'} · ${(+state.vapp).toFixed(1)} m/s · ${(+state.ti).toFixed(0)}% turbulence · gusts ±${(+state.gw).toFixed(1)} m/s`;
     $('vissum').textContent = `${{lines: 'Streamlines', parts: 'Particles', none: 'Hidden'}[state.vis]} · ${state.q === 'gust' ? 'gusts' : 'wind speed'}`;
     if (state.tab === 'map') drawMap();
   };
@@ -1031,6 +1074,7 @@ function buildUI() {
   seg('q', v => { state.q = v; syncUI(); if (field) drawField(); });
   for (const k of ['speed', 'wind', 'ti']) $(k).addEventListener('input', () => { state[k] = +$(k).value; refield(); });
   $('vapp').addEventListener('input', () => { state.vapp = +$('vapp').value; reeval(); });
+  $('gw').addEventListener('input', () => { state.gw = +$('gw').value; syncUI(); reeval(); });
   $('sz').addEventListener('input', () => { state.start = [state.start[0], state.start[1], +$('sz').value]; state.pre = null; reeval(); });
   $('fc').addEventListener('change', () => { state.fc = $('fc').checked; if (!state.fc) homeCamera(); });
   document.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.tab = b.dataset.t; syncUI(); drawBars(); if (state.tab === 'map') scheduleMap(); });
