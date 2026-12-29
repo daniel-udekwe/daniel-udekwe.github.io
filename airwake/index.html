@@ -758,9 +758,9 @@ function respawn(i, anywhere) { const F = field;
 // ---------- route ----------
 const dashTex = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 4; const g = c.getContext('2d');
   g.fillStyle = '#fff'; g.fillRect(0, 0, 38, 4); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; })();
-// the route: white dashes running over a solid black line, with black chevrons
-const ROUTE_COL = 0xffffff, ROUTE_EDGE = 0x15181d, STEM_COL = 0x15181d,   // the start's stem to the ground stays dark
-      chevGeo = new THREE.ConeGeometry(0.12, 0.28, 16), chevMat = new THREE.MeshBasicMaterial({color: ROUTE_EDGE, toneMapped: false});
+// the route: dark dashes with dark chevrons
+const ROUTE_COL = 0x15181d, ROUTE_EDGE = 0x15181d, STEM_COL = 0x15181d,   // the start's stem to the ground stays dark
+      chevGeo = new THREE.ConeGeometry(0.11, 0.26, 16), chevMat = new THREE.MeshBasicMaterial({color: ROUTE_EDGE, toneMapped: false});
 function drawPath() {
   if (pathMesh) scene.remove(pathMesh);
   const d = V[state.veh].dock, {pts} = routeCurve(), up = state.man === 'up';
@@ -768,8 +768,7 @@ function drawPath() {
   const tex = dashTex.clone(); tex.needsUpdate = true; tex.repeat.set(len / 0.3, 1);
   pathMesh = new THREE.Group();
   const segs = Math.max(80, Math.round(len * 40));
-  pathMesh.add(new THREE.Mesh(new THREE.TubeGeometry(curve, segs, 0.04, 10, false), new THREE.MeshBasicMaterial({color: ROUTE_EDGE, toneMapped: false})));
-  const dash = new THREE.Mesh(new THREE.TubeGeometry(curve, segs, 0.055, 10, false),
+  const dash = new THREE.Mesh(new THREE.TubeGeometry(curve, segs, 0.045, 10, false),
     new THREE.MeshBasicMaterial({color: ROUTE_COL, alphaMap: tex, transparent: true, opacity: 1, depthWrite: false, toneMapped: false}));
   dash.renderOrder = 2; pathMesh.add(dash);
   const n = Math.max(2, Math.round(len / 1.3));
