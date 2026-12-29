@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Airwake docking demo</title>
-<meta name="claude:search" content="Interactive 3D demo of drone docking on a moving pickup, box truck or van in traffic with roadside buildings. A learned airflow model runs in the browser; three differently shaped drones fly a draggable route to a draggable dock and are compared on landings, airspeed and gust drift, with a speed and crosswind feasibility map. Light, clean interface with floating panels.">
+<meta name="claude:search" content="Interactive 3D demo of drone docking on a moving box truck, pickup or van in traffic with roadside buildings. A learned airflow model runs in the browser; three differently shaped drones fly a draggable route to a draggable dock and are compared on landings, airspeed and gust drift, with a speed and crosswind feasibility map. Light, clean interface with floating panels.">
 <style>
 :root{color-scheme:light;--bg:#f3f4f6;--panel:#ffffff;--line:#e6e8ec;--ink:#1f2328;--muted:#6b7280;--soft:#f1f3f5;--blue:#2f80ed}
 *{box-sizing:border-box;min-width:0}
@@ -123,7 +123,7 @@ input[type=range]{width:100%;height:22px;accent-color:#4b5563}
     <p>A neural network trained on 300 lattice-Boltzmann simulations predicts the airflow around the vehicle, here in your browser. The vehicle stays still while the road and air move past, as in a wind tunnel. Drag the Dock and Start labels to move them.</p>
     <p><b>Accuracy.</b> The network is 0.03–0.05 of air speed off the simulations; the simulations are 0.15–0.20 off wind-tunnel data and overpredict separation over rounded front edges. The roadside buildings and other traffic are scenery: the airflow is for the vehicle alone on an open road.</p>
     <p><b>Drone model.</b> DJI's published mass, size, top speed and tilt limit (the Avata 2's tilt limit is estimated). Gusts come from the predicted turbulence; an estimated position controller holds the path. Positioning error, downwash and catching up with the vehicle are not modelled. Drones are drawn 1.5 times life size, to scale with each other.</p>
-    <p><b>Models.</b> Trees, shrubs, street lamps, barriers, utility boxes and the apartment front are from <a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a> (CC0), by Rob Tuytel, Rico Cilliers, James Ray Cock, Jenelle van Heerden, Josh Dean and Amal Kumar. Traffic: <a href="https://sketchfab.com/3d-models/truck-eda924f23ba04cd5b1e5160abf2320fa" target="_blank" rel="noopener">Truck</a> by ROY and <a href="https://sketchfab.com/3d-models/generic-toyama-xr-sedan-a161542c38ac44fca3b1c283f6d986bb" target="_blank" rel="noopener">Generic Toyama XR Sedan</a> by mk2design (both CC BY 4.0). Simplified for the web; details in <a href="models/CREDITS.txt" target="_blank" rel="noopener">CREDITS.txt</a>.</p>
+    <p><b>Models.</b> Trees, shrubs, street lamps, barriers, utility boxes and the apartment front are from <a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a> (CC0), by Rob Tuytel, Rico Cilliers, James Ray Cock, Jenelle van Heerden, Josh Dean and Amal Kumar. Traffic: <a href="https://sketchfab.com/3d-models/generic-toyama-xr-sedan-a161542c38ac44fca3b1c283f6d986bb" target="_blank" rel="noopener">Generic Toyama XR Sedan</a> by mk2design (CC BY 4.0). Simplified for the web; details in <a href="models/CREDITS.txt" target="_blank" rel="noopener">CREDITS.txt</a>.</p>
     <p id="mver"></p>
   </div>
   <div id="body">
@@ -196,7 +196,7 @@ const L = h => new THREE.Color(h).convertSRGBToLinear();   // sRGB hex -> linear
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 let V = [], meta, session, field = null, busy = false, again = false, results = null;
 const PRESETS = {behind: [5, 0, 0.6], above: [0, 0, 4], side: [0, -5, 1.2]};
-const DEFAULTS = {veh: 0, speed: 22, wind: 5, ti: 5, q: 'speed', drn: 1, vapp: 1.5, man: 'land', vis: 'lines', fc: true, tab: 'ok',
+const DEFAULTS = {veh: 1, speed: 22, wind: 5, ti: 5, q: 'speed', drn: 1, vapp: 1.5, man: 'land', vis: 'lines', fc: true, tab: 'ok',
                   pre: 'behind', start: [5, 0, 0.6], dock: [0, 0, 0], fly: [true, false, false]};
 const clone = o => JSON.parse(JSON.stringify(o));
 const state = Object.assign(clone(DEFAULTS), window.claude?.hot?.data || {});
@@ -398,7 +398,7 @@ function windowTexture(glass, frame, cols, rows) {
   const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t;
 }
 const TRAFFIC_REL = 2.5;   // every other vehicle drifts back at the same speed relative to ours (m/s, before the 0.25 slow-motion)
-const slots = {facade: [], tree: [], small: [], shrub: [], lamp: [], box: [], barrier: [], car: [], truck: []};
+const slots = {facade: [], tree: [], small: [], shrub: [], lamp: [], box: [], barrier: [], car: []};
 function buildScenery() {
   const r = rng(7), box = new THREE.BoxGeometry(1, 1, 1);
   // verges: trees, shrubs and street furniture between the kerb and the buildings
@@ -444,13 +444,12 @@ function buildScenery() {
   }
   // traffic in the neighbouring lanes, each vehicle with its own speed relative to ours
   const paints = [0xf4f5f7, 0xb9bfc7, 0x2a2e35, 0x3b5b8c, 0xa8323e, 0x7c848f, 0xe8e2d4];
-  const types = ['truck', 'sedan', 'sedan', 'truck', 'sedan', 'sedan'];
-  const lanes = [[3.8, -2.5, [-62, -30, -8, 22, 50, 78]], [-3.8, 3, [-80, -48, -20, 14, 42, 70]]];   // wide gaps: the trucks are 14 m long
+  const lanes = [[3.8, -2.5, [-62, -30, -8, 22, 50, 78]], [-3.8, 3, [-80, -48, -20, 14, 42, 70]]];
   let n = 0;
   for (const [y, rel, xs] of lanes) for (const x0 of xs) {
-    const type = types[n % types.length], paint = paints[(n * 3) % paints.length]; n++;
+    const paint = paints[(n * 3) % paints.length]; n++;
     const car = new THREE.Group();
-    if (type === 'truck') slots.truck.push(car); else slots.car.push({g: car, paint});
+    slots.car.push({g: car, paint});
     car.position.copy(T(x0, y, 0)); scene.add(car); scenery.push({obj: car, rel: TRAFFIC_REL});
   }
 }
@@ -472,11 +471,6 @@ function loadModels() {
       s.g.add(c); s.g.add(contactShadow(4.7, 1.9, 0.45));
     }
   }, undefined, e => console.error('sedan', e));
-  loader.load('models/flatbed_truck.glb', g => {
-    const m = g.scene, k = 0.89; m.scale.setScalar(k); m.rotation.y = -Math.PI / 2; m.position.y = 2.293 * k;
-    m.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-    for (const s of slots.truck) { const c = m.clone(); s.add(c); s.add(contactShadow(14.3, 2.6, 0.5)); }
-  }, undefined, e => console.error('truck', e));
   for (const [kind, [file, k]] of Object.entries(PH)) loader.load('models/' + file + '.glb', g => {
     const m = g.scene; m.scale.setScalar(k);
     m.traverse(o => { if (!o.isMesh) return; o.castShadow = kind !== 'facade'; o.receiveShadow = true;
