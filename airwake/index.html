@@ -443,7 +443,7 @@ function buildScene() {
   sun.target.position.set(4, 0, 0); scene.add(sun, sun.target);
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 240), new THREE.MeshStandardMaterial({color: L(0x6f7d57), roughness: 1, envMapIntensity: 0.5}));
   ground.rotation.x = -Math.PI / 2; ground.position.y = -0.01; ground.receiveShadow = true; scene.add(ground);
-  const road = new THREE.Mesh(new THREE.PlaneGeometry(400, 11.4), new THREE.MeshStandardMaterial({color: L(0x3f444b), roughness: 0.9, envMapIntensity: 0.5}));
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(400, 11.4), new THREE.MeshStandardMaterial({color: L(0x565c64), roughness: 0.9, envMapIntensity: 0.5}));
   road.rotation.x = -Math.PI / 2; road.receiveShadow = true; scene.add(road);
   for (const zz of [7.0, -7.0]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(400, 2.8), new THREE.MeshStandardMaterial({color: L(0xa9a69e), roughness: 0.95, envMapIntensity: 0.5}));   // pavements
     w.rotation.x = -Math.PI / 2; w.position.set(0, 0.002, zz); w.receiveShadow = true; scene.add(w); }
@@ -758,15 +758,19 @@ function respawn(i, anywhere) { const F = field;
 // ---------- route ----------
 const dashTex = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 4; const g = c.getContext('2d');
   g.fillStyle = '#fff'; g.fillRect(0, 0, 38, 4); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; })();
-const ROUTE_COL = 0x15181d, chevGeo = new THREE.ConeGeometry(0.11, 0.26, 16), chevMat = new THREE.MeshBasicMaterial({color: ROUTE_COL, toneMapped: false});
+// the route: dark dashes with dark chevrons
+const ROUTE_COL = 0x15181d, ROUTE_EDGE = 0x15181d, STEM_COL = 0x15181d,   // the start's stem to the ground stays dark
+      chevGeo = new THREE.ConeGeometry(0.11, 0.26, 16), chevMat = new THREE.MeshBasicMaterial({color: ROUTE_EDGE, toneMapped: false});
 function drawPath() {
   if (pathMesh) scene.remove(pathMesh);
   const d = V[state.veh].dock, {pts} = routeCurve(), up = state.man === 'up';
   const curve = new THREE.CatmullRomCurve3(pts.map(p => T(d.x + p[0], d.y + p[1], d.z + p[2])), false, 'centripetal'), len = curve.getLength();
   const tex = dashTex.clone(); tex.needsUpdate = true; tex.repeat.set(len / 0.3, 1);
   pathMesh = new THREE.Group();
-  pathMesh.add(new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(80, Math.round(len * 40)), 0.045, 10, false),
-    new THREE.MeshBasicMaterial({color: ROUTE_COL, alphaMap: tex, transparent: true, opacity: 1, depthWrite: false, toneMapped: false})));
+  const segs = Math.max(80, Math.round(len * 40));
+  const dash = new THREE.Mesh(new THREE.TubeGeometry(curve, segs, 0.045, 10, false),
+    new THREE.MeshBasicMaterial({color: ROUTE_COL, alphaMap: tex, transparent: true, opacity: 1, depthWrite: false, toneMapped: false}));
+  dash.renderOrder = 2; pathMesh.add(dash);
   const n = Math.max(2, Math.round(len / 1.3));
   for (let i = 1; i < n; i++) {                       // chevrons pointing the way the drone flies
     const u = i / n, c = new THREE.Mesh(chevGeo, chevMat), t = curve.getTangentAt(u);
@@ -783,16 +787,16 @@ function placeStartMarker() {
   if (startMarker) scene.remove(startMarker);
   const w = dockW(), S = state.start, top = T(w[0] + S[0], w[1] + S[1], w[2] + S[2]);
   startMarker = new THREE.Group();
-  const ringMat = new THREE.MeshBasicMaterial({color: ROUTE_COL, toneMapped: false});
+  const ringMat = new THREE.MeshBasicMaterial({color: ROUTE_EDGE, toneMapped: false});
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.022, 10, 48), ringMat); ring.rotation.x = Math.PI / 2; ring.position.copy(top);
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(0.26, 40), new THREE.MeshBasicMaterial({color: ROUTE_COL, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false, toneMapped: false}));
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(0.26, 40), new THREE.MeshBasicMaterial({color: STEM_COL, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false, toneMapped: false}));
   disc.rotation.x = -Math.PI / 2; disc.position.copy(top);
   const hitB = new THREE.Raycaster(top.clone().add(new THREE.Vector3(0, -0.05, 0)), new THREE.Vector3(0, -1, 0)).intersectObject(bodyMesh)[0];
   const foot = hitB ? hitB.point.clone() : new THREE.Vector3(top.x, 0, top.z); foot.y += 0.02;
   const stemG = new THREE.BufferGeometry().setFromPoints([top, foot]);
-  const stem = new THREE.Line(stemG, new THREE.LineDashedMaterial({color: ROUTE_COL, dashSize: 0.12, gapSize: 0.08, transparent: true, opacity: 0.6, toneMapped: false}));
+  const stem = new THREE.Line(stemG, new THREE.LineDashedMaterial({color: STEM_COL, dashSize: 0.12, gapSize: 0.08, transparent: true, opacity: 0.6, toneMapped: false}));
   stem.computeLineDistances();
-  const footRing = new THREE.Mesh(new THREE.RingGeometry(0.1, 0.14, 32), new THREE.MeshBasicMaterial({color: ROUTE_COL, transparent: true, opacity: 0.5, side: THREE.DoubleSide, toneMapped: false}));
+  const footRing = new THREE.Mesh(new THREE.RingGeometry(0.1, 0.14, 32), new THREE.MeshBasicMaterial({color: STEM_COL, transparent: true, opacity: 0.5, side: THREE.DoubleSide, toneMapped: false}));
   footRing.rotation.x = -Math.PI / 2; footRing.position.copy(foot);
   startMarker.add(ring, disc, stem, footRing); scene.add(startMarker);
 }
