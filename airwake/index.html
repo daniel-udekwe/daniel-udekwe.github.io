@@ -122,7 +122,7 @@ input[type=range]{width:100%;height:22px;accent-color:#4b5563}
   <div id="info">
     <p>A neural network trained on 300 lattice-Boltzmann simulations predicts the airflow around the vehicle, here in your browser. The vehicle stays still while the road and air move past, as in a wind tunnel. Drag the Dock and Start labels to move them.</p>
     <p><b>Accuracy.</b> The network is 0.03–0.05 of air speed off the simulations; the simulations are 0.15–0.20 off wind-tunnel data and overpredict separation over rounded front edges. The roadside buildings and other traffic are scenery: the airflow is for the vehicle alone on an open road.</p>
-    <p><b>Drone model.</b> DJI's published mass, size, top speed and tilt limit (the Avata 2's tilt limit is estimated). The faint grey specks around the scene are the atmosphere's own air: they drift with the wind past the vehicle, wobble with turbulence and swing with the crosswind gusts. Their eddies are illustrative, not predicted. Gusts combine the vehicle's own turbulence, predicted by the model, with atmospheric turbulence (the Turbulence slider); in addition the crosswind itself wanders (Crosswind gusts, standard deviation over a 60 m gust length), which swings the whole airwake, treated as quasi-steady. An estimated position controller holds the path. Positioning error, downwash and catching up with the vehicle are not modelled. Drones are drawn 1.5 times life size, to scale with each other.</p>
+    <p><b>Drone model.</b> DJI's published mass, size, top speed and tilt limit (the Avata 2's tilt limit is estimated). The short grey streaks around the scene are the atmosphere's own air: they drift with the wind past the vehicle, wobble with turbulence and swing with the crosswind gusts. Their eddies are illustrative, not predicted. Gusts combine the vehicle's own turbulence, predicted by the model, with atmospheric turbulence (the Turbulence slider); in addition the crosswind itself wanders (Crosswind gusts, standard deviation over a 60 m gust length), which swings the whole airwake, treated as quasi-steady. An estimated position controller holds the path. Positioning error, downwash and catching up with the vehicle are not modelled. Drones are drawn 1.5 times life size, to scale with each other.</p>
     <p><b>Models.</b> Trees, shrubs, street lamps, barriers, utility boxes and the apartment front are from <a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a> (CC0), by Rob Tuytel, Rico Cilliers, James Ray Cock, Jenelle van Heerden, Josh Dean and Amal Kumar. Traffic: <a href="https://sketchfab.com/3d-models/generic-toyama-xr-sedan-a161542c38ac44fca3b1c283f6d986bb" target="_blank" rel="noopener">Generic Toyama XR Sedan</a> by mk2design (CC BY 4.0). Simplified for the web; details in <a href="models/CREDITS.txt" target="_blank" rel="noopener">CREDITS.txt</a>.</p>
     <p id="mver"></p>
   </div>
@@ -412,7 +412,7 @@ const NP = 10000;
 // Ambient air: the atmosphere's own wind, turbulence and gusts around the vehicle, away from the airwake. These eddies
 // are synthetic (random travelling waves whose strength follows the Turbulence slider, plus a slow, uniform crosswind
 // gust following the Crosswind gusts slider), an illustration of what the flights assume, not a prediction.
-const NA = 7000, AMB = {x: [-34, 44], y: [-11, 11], z: [0.15, 6.5]}, AMB_SLOW = 0.12;
+const NA = 5000, AMB = {x: [-34, 44], y: [-11, 11], z: [0.15, 6.5]}, AMB_SLOW = 0.12;
 let amb = null, ambPos, gustNow = null, gustOwn = 0;
 const EDDY = Array.from({length: 7}, (_, m) => {
   const lam = [1.6, 2.3, 3.2, 4.5, 6.2, 8.5, 11][m], k = 2 * Math.PI / lam, th = Math.random() * 2 * Math.PI, ph = Math.random() * 2 * Math.PI;
@@ -458,8 +458,8 @@ function buildScene() {
   { const ag = new THREE.BufferGeometry(); ambPos = new Float32Array(NA * 3);
     for (let i = 0; i < NA; i++) { ambPos[3 * i] = AMB.x[0] + Math.random() * (AMB.x[1] - AMB.x[0]); ambPos[3 * i + 1] = AMB.y[0] + Math.random() * (AMB.y[1] - AMB.y[0]);
       ambPos[3 * i + 2] = AMB.z[0] + (AMB.z[1] - AMB.z[0]) * Math.random() ** 1.4; }
-    ag.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NA * 3), 3));
-    amb = new THREE.Points(ag, new THREE.PointsMaterial({size: 0.075, color: 0x46505e, transparent: true, opacity: 0.75, depthWrite: false}));
+    ag.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NA * 6), 3));
+    amb = new THREE.LineSegments(ag, new THREE.LineBasicMaterial({color: 0x3c4552, transparent: true, opacity: 0.6, depthWrite: false}));
     amb.frustumCulled = false; scene.add(amb); }
   addEventListener('resize', resize); resize();
   setVehicle();
@@ -673,9 +673,9 @@ function cmap(t, s) { t = Math.max(0, Math.min(1, t));
   for (let i = 1; i < s.length; i++) if (t <= s[i][0]) { const [a, ca] = s[i - 1], [b, cb] = s[i], f = (t - a) / (b - a); return ca.map((c, k) => c + f * (cb[k] - c)); }
   return s[s.length - 1][1]; }
 function colourer(F) {
-  if (state.q === 'gust') { const hi = Math.max(1, F.air * 0.12); return {f: s => cmap(s[3] / hi, GUSTC), w: s => Math.min(1, Math.max(0.12, 2.5 * s[3] / hi)), lo: '0', hi: hi.toFixed(0), s: GUSTC, unit: 'Gust strength, m/s'}; }
+  if (state.q === 'gust') { const hi = Math.max(1, F.air * 0.12); return {f: s => cmap(s[3] / hi, GUSTC), w: s => Math.min(1, Math.max(0.5, 2.5 * s[3] / hi)), lo: '0', hi: hi.toFixed(0), s: GUSTC, unit: 'Gust strength, m/s'}; }
   const rel = s => Math.hypot(s[0], s[1], s[2]) / F.air;
-  return {f: s => cmap((rel(s) - 0.2) / 1.05, SPEED), w: s => Math.min(1, Math.max(0.12, Math.abs(rel(s) - 1) / 0.22)),
+  return {f: s => cmap((rel(s) - 0.2) / 1.05, SPEED), w: s => Math.min(1, Math.max(0.5, Math.abs(rel(s) - 1) / 0.18)),
           lo: '0.2×', hi: '1.25×', s: SPEED, unit: 'Wind speed relative to the oncoming air'};
 }
 const BG = [243, 244, 246];
@@ -703,7 +703,7 @@ function drawLines() {
   const cy = Math.cos(F.yaw * DEG), sy = Math.sin(F.yaw * DEG), x0 = F.g.xs[0], y0 = F.g.ys[0], x1 = x0 + (F.nx - 1) * H, y1 = y0 + (F.ny - 1) * H;
   const corners = [[x0, y0], [x1, y0], [x0, y1], [x1, y1]], across = corners.map(([x, y]) => -sy * x + cy * y), along = corners.map(([x, y]) => cy * x + sy * y);
   const a0 = Math.min(...across), a1 = Math.max(...across), u0 = Math.min(...along) - 0.5;
-  for (let a = a0 + 0.2; a < a1; a += 0.5) for (let z0 = Math.max(F.g.zs[0] + 0.08, 0.1); z0 <= 3.3; z0 += 0.3) {
+  for (let a = a0 + 0.15; a < a1; a += 0.34) for (let z0 = Math.max(F.g.zs[0] + 0.08, 0.1); z0 <= 3.3; z0 += 0.21) {
     let z = z0, x = cy * u0 - sy * (a + (z * 7.3 % 1) * 0.15), y = sy * u0 + cy * (a + (z * 7.3 % 1) * 0.15), entered = false;
     for (let n = 0; n < 200 && !entered; n++) { if (sample(F, x, y, z, s) && !inside(x, y, z)) entered = true; else { x += cy * 0.15; y += sy * 0.15; } }
     if (!entered) continue;
@@ -966,10 +966,10 @@ function stepAmbient(dt, t) {
   const pos = amb.geometry.attributes.position.array, Lx = AMB.x[1] - AMB.x[0], Ly = AMB.y[1] - AMB.y[0], scale = sig / Math.sqrt(EDDY.length / 2);
   for (let i = 0; i < NA; i++) {
     let x = ambPos[3 * i], y = ambPos[3 * i + 1], z = ambPos[3 * i + 2];
+    const u = [U[0], U[1], U[2]], X = x - U[0] * t, Y = y - U[1] * t;       // eddies are carried with the mean air
+    for (const e of EDDY) { const s = Math.sin(e.k[0] * X + e.k[1] * Y + e.k[2] * z + e.ph + e.w * sig / e.lam * t) * scale * Math.min(1, z / 1.2);
+      u[0] += e.amp[0] * s; u[1] += e.amp[1] * s; u[2] += e.amp[2] * s; }
     if (move) {
-      const u = [U[0], U[1], U[2]], X = x - U[0] * t, Y = y - U[1] * t;     // eddies are carried with the mean air
-      for (const e of EDDY) { const s = Math.sin(e.k[0] * X + e.k[1] * Y + e.k[2] * z + e.ph + e.w * sig / e.lam * t) * scale * Math.min(1, z / 1.2);
-        u[0] += e.amp[0] * s; u[1] += e.amp[1] * s; u[2] += e.amp[2] * s; }
       x += u[0] * dt * AMB_SLOW; y += u[1] * dt * AMB_SLOW; z += u[2] * dt * AMB_SLOW;
       if (x > AMB.x[1]) x -= Lx; else if (x < AMB.x[0]) x += Lx;
       if (y > AMB.y[1]) y -= Ly; else if (y < AMB.y[0]) y += Ly;
@@ -979,7 +979,10 @@ function stepAmbient(dt, t) {
     const wx = x, wy = z, wz = -y;
     const hide = (x > rx[0] && x < rx[1] && y > ry[0] && y < ry[1] && z > rz[0] && z < rz[1]) ||
       (wx > vehBox.min.x && wx < vehBox.max.x && wy > vehBox.min.y && wy < vehBox.max.y && wz > vehBox.min.z && wz < vehBox.max.z);
-    pos[3 * i] = wx; pos[3 * i + 1] = hide ? -50 : wy; pos[3 * i + 2] = wz;
+    // a streak 0.04 s of real air travel long (about 0.5 m at 12 m/s), trailing behind the speck, so it points along the wind
+    const k = 6 * i, L = 0.04, hy = hide ? -50 : 0;
+    pos[k] = wx; pos[k + 1] = wy + hy; pos[k + 2] = wz;
+    pos[k + 3] = wx - u[0] * L; pos[k + 4] = wy - u[2] * L + hy; pos[k + 5] = wz + u[1] * L;
   }
   amb.geometry.attributes.position.needsUpdate = true;
 }
