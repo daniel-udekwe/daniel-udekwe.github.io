@@ -758,8 +758,8 @@ function respawn(i, anywhere) { const F = field;
 // ---------- route ----------
 const dashTex = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 4; const g = c.getContext('2d');
   g.fillStyle = '#fff'; g.fillRect(0, 0, 38, 4); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; })();
-// the route: white dashes running over a solid amber line, with amber chevrons; white and amber both stand out on the road and on the streamlines
-const ROUTE_COL = 0xffffff, ROUTE_EDGE = 0xf0a020, STEM_COL = 0x15181d,   // the start's stem to the ground stays dark
+// the route: white dashes running over a solid black line, with black chevrons
+const ROUTE_COL = 0xffffff, ROUTE_EDGE = 0x15181d, STEM_COL = 0x15181d,   // the start's stem to the ground stays dark
       chevGeo = new THREE.ConeGeometry(0.12, 0.28, 16), chevMat = new THREE.MeshBasicMaterial({color: ROUTE_EDGE, toneMapped: false});
 function drawPath() {
   if (pathMesh) scene.remove(pathMesh);
