@@ -122,7 +122,7 @@ input[type=range]{width:100%;height:22px;accent-color:#4b5563}
   <div id="info">
     <p>A neural network trained on 300 lattice-Boltzmann simulations predicts the airflow around the vehicle, here in your browser. The vehicle stays still while the road and air move past, as in a wind tunnel. Drag the Dock and Start labels to move them.</p>
     <p><b>Accuracy.</b> The network is 0.03–0.05 of air speed off the simulations; the simulations are 0.15–0.20 off wind-tunnel data and overpredict separation over rounded front edges. The roadside buildings and other traffic are scenery: the airflow is for the vehicle alone on an open road.</p>
-    <p><b>Drone model.</b> DJI's published mass, size, top speed and tilt limit (the Avata 2's tilt limit is estimated). Gusts combine the vehicle's own turbulence, predicted by the model, with atmospheric turbulence (the Turbulence slider); in addition the crosswind itself wanders (Crosswind gusts, standard deviation over a 60 m gust length), which swings the whole airwake, treated as quasi-steady. An estimated position controller holds the path. Positioning error, downwash and catching up with the vehicle are not modelled. Drones are drawn 1.5 times life size, to scale with each other.</p>
+    <p><b>Drone model.</b> DJI's published mass, size, top speed and tilt limit (the Avata 2's tilt limit is estimated). The faint grey specks around the scene are the atmosphere's own air: they drift with the wind past the vehicle, wobble with turbulence and swing with the crosswind gusts. Their eddies are illustrative, not predicted. Gusts combine the vehicle's own turbulence, predicted by the model, with atmospheric turbulence (the Turbulence slider); in addition the crosswind itself wanders (Crosswind gusts, standard deviation over a 60 m gust length), which swings the whole airwake, treated as quasi-steady. An estimated position controller holds the path. Positioning error, downwash and catching up with the vehicle are not modelled. Drones are drawn 1.5 times life size, to scale with each other.</p>
     <p><b>Models.</b> Trees, shrubs, street lamps, barriers, utility boxes and the apartment front are from <a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a> (CC0), by Rob Tuytel, Rico Cilliers, James Ray Cock, Jenelle van Heerden, Josh Dean and Amal Kumar. Traffic: <a href="https://sketchfab.com/3d-models/generic-toyama-xr-sedan-a161542c38ac44fca3b1c283f6d986bb" target="_blank" rel="noopener">Generic Toyama XR Sedan</a> by mk2design (CC BY 4.0). Simplified for the web; details in <a href="models/CREDITS.txt" target="_blank" rel="noopener">CREDITS.txt</a>.</p>
     <p id="mver"></p>
   </div>
@@ -409,6 +409,17 @@ async function evaluate() {
 // ---------- scene ----------
 let renderer, scene, camera, controls, vehGroup, bodyMesh, pad, padMat, occ, lines, points, pPos, pCol, pAge, arrows, pathMesh, dashes = [], scenery = [], props = [];
 const NP = 10000;
+// Ambient air: the atmosphere's own wind, turbulence and gusts around the vehicle, away from the airwake. These eddies
+// are synthetic (random travelling waves whose strength follows the Turbulence slider, plus a slow, uniform crosswind
+// gust following the Crosswind gusts slider), an illustration of what the flights assume, not a prediction.
+const NA = 7000, AMB = {x: [-34, 44], y: [-11, 11], z: [0.15, 6.5]}, AMB_SLOW = 0.12;
+let amb = null, ambPos, gustNow = null, gustOwn = 0;
+const EDDY = Array.from({length: 7}, (_, m) => {
+  const lam = [1.6, 2.3, 3.2, 4.5, 6.2, 8.5, 11][m], k = 2 * Math.PI / lam, th = Math.random() * 2 * Math.PI, ph = Math.random() * 2 * Math.PI;
+  const dir = [Math.cos(th), Math.sin(th), (Math.random() - 0.5) * 0.6], a = Math.random() * 2 * Math.PI;
+  const amp = [Math.cos(a) * 0.8, Math.sin(a) * 0.8, (Math.random() - 0.5) * 0.7];   // mostly horizontal, as near the ground
+  return {k: dir.map(v => v * k), amp, ph, w: 0.6 + 0.8 * Math.random(), lam};
+});
 const T = (x, y, z) => new THREE.Vector3(x, z, -y);   // simulation (x rearwards along the vehicle, y left, z up) -> three.js
 const dockW = () => { const d = V[state.veh].dock; return [d.x + state.dock[0], d.y + state.dock[1], d.z + state.dock[2]]; };
 function buildScene() {
@@ -444,6 +455,12 @@ function buildScene() {
   pPos = new Float32Array(NP * 3); pCol = new Float32Array(NP * 3); pAge = new Float32Array(NP);
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NP * 3), 3)); geo.setAttribute('color', new THREE.BufferAttribute(pCol, 3));
   points = new THREE.Points(geo, new THREE.PointsMaterial({size: 0.06, vertexColors: true, toneMapped: false})); points.visible = false; scene.add(points);
+  { const ag = new THREE.BufferGeometry(); ambPos = new Float32Array(NA * 3);
+    for (let i = 0; i < NA; i++) { ambPos[3 * i] = AMB.x[0] + Math.random() * (AMB.x[1] - AMB.x[0]); ambPos[3 * i + 1] = AMB.y[0] + Math.random() * (AMB.y[1] - AMB.y[0]);
+      ambPos[3 * i + 2] = AMB.z[0] + (AMB.z[1] - AMB.z[0]) * Math.random() ** 1.4; }
+    ag.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NA * 3), 3));
+    amb = new THREE.Points(ag, new THREE.PointsMaterial({size: 0.075, color: 0x46505e, transparent: true, opacity: 0.75, depthWrite: false}));
+    amb.frustumCulled = false; scene.add(amb); }
   addEventListener('resize', resize); resize();
   setVehicle();
   renderer.setAnimationLoop(frame);
@@ -901,6 +918,7 @@ let flight = null;
 const sweepAt = (f, i) => f.r.over >= 0 && i > f.r.over ? ((i - f.r.over) * 0.02) ** 2 * 1.6 : 0;   // swept back once the air outruns it
 function stopFlight(clear) {
   if (flight) { for (const f of flight.list) { if (f.obj) scene.remove(f.obj); if (clear && f.trail) scene.remove(f.trail); } }
+  gustNow = null;
   if (clear) flight = null; else if (flight) flight.done = true;
   $('fly')?.classList.remove('on'); if ($('flyt')) $('flyt').textContent = 'Fly';
 }
@@ -932,15 +950,46 @@ function place(f) {
   qWant.copy(qTilt).multiply(qYaw); f.obj.quaternion.slerp(qWant, reduce.matches ? 1 : 0.2);
 }
 const Y_UP = new THREE.Vector3(0, 1, 0), qTilt = new THREE.Quaternion(), qYaw = new THREE.Quaternion(), qWant = new THREE.Quaternion();
-function finish() { flight.done = true; $('fly').classList.remove('on'); $('flyt').textContent = 'Fly again'; }
+function finish() { flight.done = true; gustNow = null; $('fly').classList.remove('on'); $('flyt').textContent = 'Fly again'; }
 const want = new THREE.Vector3(), look = new THREE.Vector3(), off3 = new THREE.Vector3(5, 2.6, 3.4);
+// moves the ambient air: mean wind relative to the vehicle, plus the crosswind gust, plus small eddies carried with the
+// air; hidden where the model's airwake is drawn and inside the vehicle, and wrapped round the edges of its box
+let vehBox = null;
+function stepAmbient(dt, t) {
+  amb.visible = state.vis !== 'none';
+  if (!amb.visible) return;
+  const F = field, d = F.v.dock, air = F.air, sd = +state.gw, sig = state.ti / 100 * air, move = !reduce.matches;
+  if (gustNow == null) { const tau = LGUST / Math.max(air, 1); gustOwn += -gustOwn / tau * dt + sd * Math.sqrt(2 * dt / tau) * randn(Math.random); }
+  const W = gustNow != null ? gustNow : Math.max(0, F.wind + gustOwn), U = [F.speed, W, 0];
+  const rx = [d.x + F.g.xs[0], d.x + F.g.xs[0] + (F.nx - 1) * H], ry = [d.y + F.g.ys[0], d.y + F.g.ys[0] + (F.ny - 1) * H], rz = [d.z + F.g.zs[0], d.z + F.g.zs[0] + (F.nz - 1) * H];
+  if (!vehBox || t - vehBox.t > 1) { vehBox = new THREE.Box3().setFromObject(vehGroup); vehBox.expandByScalar(0.15); vehBox.t = t; }   // the model may still be loading
+  const pos = amb.geometry.attributes.position.array, Lx = AMB.x[1] - AMB.x[0], Ly = AMB.y[1] - AMB.y[0], scale = sig / Math.sqrt(EDDY.length / 2);
+  for (let i = 0; i < NA; i++) {
+    let x = ambPos[3 * i], y = ambPos[3 * i + 1], z = ambPos[3 * i + 2];
+    if (move) {
+      const u = [U[0], U[1], U[2]], X = x - U[0] * t, Y = y - U[1] * t;     // eddies are carried with the mean air
+      for (const e of EDDY) { const s = Math.sin(e.k[0] * X + e.k[1] * Y + e.k[2] * z + e.ph + e.w * sig / e.lam * t) * scale * Math.min(1, z / 1.2);
+        u[0] += e.amp[0] * s; u[1] += e.amp[1] * s; u[2] += e.amp[2] * s; }
+      x += u[0] * dt * AMB_SLOW; y += u[1] * dt * AMB_SLOW; z += u[2] * dt * AMB_SLOW;
+      if (x > AMB.x[1]) x -= Lx; else if (x < AMB.x[0]) x += Lx;
+      if (y > AMB.y[1]) y -= Ly; else if (y < AMB.y[0]) y += Ly;
+      if (z < AMB.z[0]) z = AMB.z[0] + 0.05; else if (z > AMB.z[1]) z = AMB.z[1] - 0.05;
+      ambPos[3 * i] = x; ambPos[3 * i + 1] = y; ambPos[3 * i + 2] = z;
+    }
+    const wx = x, wy = z, wz = -y;
+    const hide = (x > rx[0] && x < rx[1] && y > ry[0] && y < ry[1] && z > rz[0] && z < rz[1]) ||
+      (wx > vehBox.min.x && wx < vehBox.max.x && wy > vehBox.min.y && wy < vehBox.max.y && wz > vehBox.min.z && wz < vehBox.max.z);
+    pos[3 * i] = wx; pos[3 * i + 1] = hide ? -50 : wy; pos[3 * i + 2] = wz;
+  }
+  amb.geometry.attributes.position.needsUpdate = true;
+}
 function stepFlight(dt) {
   if (!flight) return;
   for (const f of flight.list) if (f.obj) for (const r of f.obj.userData.rotors) r.rotation.y += dt * 40;
   if (flight.done || reduce.matches) return;
   const f = flight.list[flight.k], last = f.r.track.length - 1;
   if (f.r.wind && arrows && field) {                // the wind arrows on the road swing with the crosswind gust now
-    const w = f.r.wind[Math.min(f.idx, f.r.wind.length - 1)], yw = Math.atan2(w, field.speed);
+    const w = f.r.wind[Math.min(f.idx, f.r.wind.length - 1)], yw = Math.atan2(w, field.speed); gustNow = w;
     for (const a of arrows.children) a.rotation.z = yw;
     $('scale').textContent = `Air arrives at ${(yw / DEG).toFixed(0)}° to the vehicle, ${Math.hypot(field.speed, w).toFixed(1)} m/s (crosswind gusting ${w.toFixed(1)} m/s)`;
   }
@@ -1024,6 +1073,7 @@ function frame(now) {
     }
     points.geometry.attributes.position.needsUpdate = true; points.geometry.attributes.color.needsUpdate = true;
   }
+  if (field && amb) stepAmbient(dt, now / 1000);
   stepFlight(dt);
   if (!reduce.matches) {
     if (pathMesh?.userData.tex) pathMesh.userData.tex.offset.x += pathMesh.userData.dir * dt * 1.6;
