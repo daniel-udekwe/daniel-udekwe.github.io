@@ -122,7 +122,7 @@ input[type=range]{width:100%;height:22px;accent-color:#4b5563}
   <div id="info">
     <p>A neural network trained on 300 lattice-Boltzmann simulations predicts the airflow around the vehicle, here in your browser. The vehicle stays still while the road and air move past, as in a wind tunnel. Drag the Dock and Start labels to move them.</p>
     <p><b>Accuracy.</b> The network is 0.03–0.05 of air speed off the simulations; the simulations are 0.15–0.20 off wind-tunnel data and overpredict separation over rounded front edges. The roadside buildings and other traffic are scenery: the airflow is for the vehicle alone on an open road.</p>
-    <p><b>Drone model.</b> DJI's published mass, size, top speed and tilt limit (the Avata 2's tilt limit is estimated). The short grey streaks around the scene are the atmosphere's own air: they drift with the wind past the vehicle, wobble with turbulence and swing with the crosswind gusts. Their eddies are illustrative, not predicted. Gusts combine the vehicle's own turbulence, predicted by the model, with atmospheric turbulence (the Turbulence slider); in addition the crosswind itself wanders (Crosswind gusts, standard deviation over a 60 m gust length), which swings the whole airwake, treated as quasi-steady. An estimated position controller holds the path. Positioning error, downwash and catching up with the vehicle are not modelled. Drones are drawn 1.5 times life size, to scale with each other.</p>
+    <p><b>Drone model.</b> DJI's published mass, size, top speed and tilt limit (the Avata 2's tilt limit is estimated). The short white streaks around the scene are the atmosphere's own air: they drift with the wind past the vehicle, wobble with turbulence and swing with the crosswind gusts. Their eddies are illustrative, not predicted. Gusts combine the vehicle's own turbulence, predicted by the model, with atmospheric turbulence (the Turbulence slider); in addition the crosswind itself wanders (Crosswind gusts, standard deviation over a 60 m gust length), which swings the whole airwake, treated as quasi-steady. An estimated position controller holds the path. Positioning error, downwash and catching up with the vehicle are not modelled. Drones are drawn 1.5 times life size, to scale with each other.</p>
     <p><b>Models.</b> Trees, shrubs, street lamps, barriers, utility boxes and the apartment front are from <a href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a> (CC0), by Rob Tuytel, Rico Cilliers, James Ray Cock, Jenelle van Heerden, Josh Dean and Amal Kumar. Traffic: <a href="https://sketchfab.com/3d-models/generic-toyama-xr-sedan-a161542c38ac44fca3b1c283f6d986bb" target="_blank" rel="noopener">Generic Toyama XR Sedan</a> by mk2design (CC BY 4.0). Simplified for the web; details in <a href="models/CREDITS.txt" target="_blank" rel="noopener">CREDITS.txt</a>.</p>
     <p id="mver"></p>
   </div>
@@ -441,10 +441,12 @@ function buildScene() {
   const sun = new THREE.DirectionalLight(0xfff6e8, 1.5); sun.position.set(12, 18, 10); sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, {left: -16, right: 16, top: 16, bottom: -16}); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.02; sun.shadow.radius = 6;
   sun.target.position.set(4, 0, 0); scene.add(sun, sun.target);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 240), new THREE.MeshStandardMaterial({color: L(0xe2e5e9), roughness: 1, envMapIntensity: 0.6}));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 240), new THREE.MeshStandardMaterial({color: L(0x6f7d57), roughness: 1, envMapIntensity: 0.5}));
   ground.rotation.x = -Math.PI / 2; ground.position.y = -0.01; ground.receiveShadow = true; scene.add(ground);
-  const road = new THREE.Mesh(new THREE.PlaneGeometry(400, 11.4), new THREE.MeshStandardMaterial({color: L(0x7f868f), roughness: 0.9, envMapIntensity: 0.5}));
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(400, 11.4), new THREE.MeshStandardMaterial({color: L(0x3f444b), roughness: 0.9, envMapIntensity: 0.5}));
   road.rotation.x = -Math.PI / 2; road.receiveShadow = true; scene.add(road);
+  for (const zz of [7.0, -7.0]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(400, 2.8), new THREE.MeshStandardMaterial({color: L(0xa9a69e), roughness: 0.95, envMapIntensity: 0.5}));   // pavements
+    w.rotation.x = -Math.PI / 2; w.position.set(0, 0.002, zz); w.receiveShadow = true; scene.add(w); }
   const dm = new THREE.MeshBasicMaterial({color: 0xffffff, toneMapped: false});
   for (let x = -80; x < 100; x += 7) for (const zz of [1.9, -1.9]) {
     const d = new THREE.Mesh(new THREE.PlaneGeometry(3, 0.14), dm); d.rotation.x = -Math.PI / 2; d.position.set(x, 0.005, zz); scene.add(d); dashes.push(d);
@@ -459,7 +461,7 @@ function buildScene() {
     for (let i = 0; i < NA; i++) { ambPos[3 * i] = AMB.x[0] + Math.random() * (AMB.x[1] - AMB.x[0]); ambPos[3 * i + 1] = AMB.y[0] + Math.random() * (AMB.y[1] - AMB.y[0]);
       ambPos[3 * i + 2] = AMB.z[0] + (AMB.z[1] - AMB.z[0]) * Math.random() ** 1.4; }
     ag.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NA * 6), 3));
-    amb = new THREE.LineSegments(ag, new THREE.LineBasicMaterial({color: 0x3c4552, transparent: true, opacity: 0.6, depthWrite: false}));
+    amb = new THREE.LineSegments(ag, new THREE.LineBasicMaterial({color: 0xf2f5f8, transparent: true, opacity: 0.7, depthWrite: false}));
     amb.frustumCulled = false; scene.add(amb); }
   addEventListener('resize', resize); resize();
   setVehicle();
@@ -665,17 +667,17 @@ function inside(x, y, z) {
 }
 
 // ---------- colours ----------
-// speed relative to the oncoming air, 0.2x to 1.25x: deep blue in the slow wake, neutral grey for undisturbed air
-// (1.0x sits at 0.76 on the ramp), orange to red where the flow speeds up over the body
-const SPEED = [[0, [24, 38, 104]], [0.35, [44, 102, 182]], [0.62, [138, 166, 196]], [0.762, [176, 180, 186]], [0.88, [232, 146, 62]], [1, [196, 58, 38]]];
+// speed relative to the oncoming air, 0.2x to 1.25x: deep blue to purple in the slow wake,
+// teal for undisturbed air (1.0x sits at 0.76 on the ramp), orange to red where the flow speeds up over the body
+const SPEED = [[0, [36, 22, 92]], [0.35, [44, 76, 178]], [0.62, [24, 128, 170]], [0.762, [20, 150, 128]], [0.88, [238, 150, 40]], [1, [210, 52, 32]]];
 const GUSTC = [[0, [95, 150, 25]], [0.35, [15, 110, 100]], [0.7, [40, 70, 150]], [1, [90, 25, 130]]];
 function cmap(t, s) { t = Math.max(0, Math.min(1, t));
   for (let i = 1; i < s.length; i++) if (t <= s[i][0]) { const [a, ca] = s[i - 1], [b, cb] = s[i], f = (t - a) / (b - a); return ca.map((c, k) => c + f * (cb[k] - c)); }
   return s[s.length - 1][1]; }
 function colourer(F) {
-  if (state.q === 'gust') { const hi = Math.max(1, F.air * 0.12); return {f: s => cmap(s[3] / hi, GUSTC), w: s => Math.min(1, Math.max(0.5, 2.5 * s[3] / hi)), lo: '0', hi: hi.toFixed(0), s: GUSTC, unit: 'Gust strength, m/s'}; }
+  if (state.q === 'gust') { const hi = Math.max(1, F.air * 0.12); return {f: s => cmap(s[3] / hi, GUSTC), w: s => Math.min(1, Math.max(0.85, 2.5 * s[3] / hi)), lo: '0', hi: hi.toFixed(0), s: GUSTC, unit: 'Gust strength, m/s'}; }
   const rel = s => Math.hypot(s[0], s[1], s[2]) / F.air;
-  return {f: s => cmap((rel(s) - 0.2) / 1.05, SPEED), w: s => Math.min(1, Math.max(0.5, Math.abs(rel(s) - 1) / 0.18)),
+  return {f: s => cmap((rel(s) - 0.2) / 1.05, SPEED), w: s => Math.min(1, Math.max(0.85, Math.abs(rel(s) - 1) / 0.12)),
           lo: '0.2×', hi: '1.25×', s: SPEED, unit: 'Wind speed relative to the oncoming air'};
 }
 const BG = [243, 244, 246];
@@ -696,7 +698,7 @@ const lineMat = new THREE.ShaderMaterial({
 });
 // Seeds sit on a plane across the oncoming air, upstream of the model's region, evenly spaced across the flow; each
 // travels straight with the undisturbed air until it enters the region and is traced from there. Lines fade in over
-// their first 0.8 m and out over their last 1.2 m, and lines in undisturbed air are drawn faint, so the airwake stands out.
+// their first 0.8 m and out over their last 1.2 m; lines in undisturbed air are drawn slightly lighter.
 function drawLines() {
   if (lines) { scene.remove(lines); lines.geometry.dispose(); }
   const F = field, d = F.v.dock, s = [0, 0, 0, 0], pos = [], col = [], tau = [], lw = [], C = colourer(F);
